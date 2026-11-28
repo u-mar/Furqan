@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getReciterById, hasOwnAyahFiles, isSurahOnlyReciter, SURAH_ONLY_RECITER_HINT } from '@/lib/reciters'
+import { getReciterById, hasOwnAyahFiles, isSurahOnlyReciter, readPlaybackReciterId, SURAH_ONLY_RECITER_HINT } from '@/lib/reciters'
 import { getChapterAudio, hasTimedAudio, type ChapterAudio } from '@/lib/chapter-audio'
 import { getPlayableAyahAudioUrl, revokePlayableAyahAudioUrl } from '@/lib/offline-audio'
 import type { Verse } from '@/types'
@@ -105,6 +105,12 @@ export function usePageRecitation({
 
   versesRef.current = verses
   reciterRef.current = reciterId
+  /**
+   * Who an ayah of `surah` is played in: the reciter chosen, unless it is a verified local qari who
+   * has not recorded that surah, when the default reciter reads it. Decided per ayah, so a page
+   * where his surah begins partway down (Nuh, on page 570) plays him from its first ayah.
+   */
+  const reciterFor = (surah: number) => readPlaybackReciterId(reciterRef.current, surah)
   onPageFinishedRef.current = onPageFinished
   onSingleVerseEndRef.current = onSingleVerseEnd
 
@@ -150,7 +156,7 @@ export function usePageRecitation({
 
     preloadingKeysRef.current.add(verseKey)
     try {
-      const url = await getPlayableAyahAudioUrl(reciterRef.current, parsed.surah, parsed.ayah)
+      const url = await getPlayableAyahAudioUrl(reciterFor(parsed.surah), parsed.surah, parsed.ayah)
       if (!url || session !== sessionRef.current) return
 
       const preAudio = new Audio()
@@ -255,10 +261,10 @@ export function usePageRecitation({
   }, [])
 
   const playTimed = useCallback(
-    async (index: number, session: number, verseKey: string, surah: number): Promise<boolean> => {
+    async (index: number, session: number, verseKey: string, surah: number, reciterId: string): Promise<boolean> => {
       const audio = audioRef.current
       if (!audio) return false
-      const chapter = await getChapterAudio(reciterRef.current, surah)
+      const chapter = await getChapterAudio(reciterId, surah)
       if (session !== sessionRef.current) return true
       const timing = chapter?.byKey.get(verseKey)
       if (!chapter || !timing) return false
@@ -334,7 +340,7 @@ export function usePageRecitation({
         }
         timedRef.current = null
         audio.removeAttribute('src')
-        if (!hasOwnAyahFiles(getReciterById(reciterRef.current))) {
+        if (!hasOwnAyahFiles(getReciterById(reciterId))) {
           // Recorded only as whole surahs: there is no file of just this ayah to fall back on, and
           // the surah from its start would play the ayat before it. Play tries the recording again.
           failAt(verseKey)
@@ -363,12 +369,19 @@ export function usePageRecitation({
       const parsed = parseVerseKey(verse.verse_key)
       if (!parsed) return
 
-      if (hasTimedAudio(reciterRef.current) && !timedDisabledRef.current) {
-        const handled = await playTimed(index, session, verse.verse_key, parsed.surah)
+      const reciter = reciterFor(parsed.surah)
+      if (hasTimedAudio(reciter) && !timedDisabledRef.current) {
+        const handled = await playTimed(index, session, verse.verse_key, parsed.surah, reciter)
         if (handled || session !== sessionRef.current) return
+        // A verified qari's recording of this surah, where the check found no place for this ayah:
+        // its sound is inside the ayah before, so it is passed over to the next one.
+        if (getReciterById(reciter).local && index + 1 < list.length) {
+          void playIndex(index + 1, session)
+          return
+        }
         // No timings for this surah: a reciter recorded only as whole surahs has no file of just
         // this ayah, and the surah from its start would play the ayat before it.
-        if (!hasOwnAyahFiles(getReciterById(reciterRef.current))) {
+        if (!hasOwnAyahFiles(getReciterById(reciter))) {
           failAt(verse.verse_key)
           return
         }
@@ -393,7 +406,7 @@ export function usePageRecitation({
       if (usePreload && pre) {
         url = pre.url
       } else {
-        url = await getPlayableAyahAudioUrl(reciterRef.current, parsed.surah, parsed.ayah)
+        url = await getPlayableAyahAudioUrl(reciter, parsed.surah, parsed.ayah)
       }
 
       if (!url) {
@@ -559,9 +572,14 @@ export function usePageRecitation({
       }
 
       let index = from
+      const chapterSurah = chapter.ayat[0]?.key.split(':')[0]
       while (index + 1 < list.length) {
-        const next = chapter.byKey.get(list[index + 1].verse_key)
-        if (next && now >= next.from - 15) index += 1
+        // An ayah of this surah the recording has no timing for (a verified qari's, which the check
+        // missed) is passed over: its sound is inside the one before.
+        let ahead = index + 1
+        while (ahead < list.length - 1 && !chapter.byKey.get(list[ahead].verse_key) && list[ahead].verse_key.split(':')[0] === chapterSurah) ahead += 1
+        const next = chapter.byKey.get(list[ahead].verse_key)
+        if (next && now >= next.from - 15) index = ahead
         else break
       }
       if (index !== from) {
@@ -643,7 +661,7 @@ export function usePageRecitation({
       if (timedRef.current) {
         timedRef.current = null
         stopTick()
-        if (!hasOwnAyahFiles(getReciterById(reciterRef.current))) {
+        if (!hasOwnAyahFiles(getReciterById(reciterFor(Number(versesRef.current[indexRef.current]?.verse_key.split(':')[0]) || 0)))) {
           // Recorded only as whole surahs, so nothing to carry on with: stop at this ayah. Play loads
           // the recording again from here.
           audio.removeAttribute('src')

@@ -28,15 +28,36 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (!id || !username) return
     let cancelled = false
-    fetchNotifications({ id, username })
+    // The list from last time shows at once, instead of a skeleton, while the new one loads.
+    const cacheKey = `naba_notifications_v1:${username.toLowerCase()}`
+    let shown = false
+    try {
+      const cached = localStorage.getItem(cacheKey)
+      if (cached) {
+        setItems(JSON.parse(cached) as QariNotification[])
+        shown = true
+      }
+    } catch {
+      // No saved copy: the skeleton shows until the list arrives.
+    }
+    // A request that never answers (a stalled connection) ends in "Try again", not a skeleton for ever.
+    const timeout = new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('timeout')), 15000))
+    Promise.race([fetchNotifications({ id, username }), timeout])
       .then((list) => {
         if (cancelled) return
         // What is new stays marked while the list is open; the badge clears at once.
         setItems(list)
+        setFailed(false)
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(list.map((n) => ({ ...n, read: true }))))
+        } catch {
+          // Storage full or blocked: next time just loads again.
+        }
         if (list.some((n) => !n.read)) void markNotificationsRead({ id, username })
       })
       .catch(() => {
-        if (!cancelled) setFailed(true)
+        // With last time's list on screen, it stays; with nothing, "Try again".
+        if (!cancelled && !shown) setFailed(true)
       })
     return () => {
       cancelled = true

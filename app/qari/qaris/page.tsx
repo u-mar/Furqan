@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import { Link2, MessageCircle, MessageSquareText, MoreHorizontal, SearchX, UsersRound, type LucideIcon } from 'lucide-react'
+import { Link2, MessageSquareText, MoreHorizontal, SearchX, UsersRound } from 'lucide-react'
 import EmptyState from '@/components/qari/EmptyState'
 import FollowButton from '@/components/qari/FollowButton'
 import QariAvatar from '@/components/qari/QariAvatar'
@@ -19,6 +19,8 @@ import { APP_NAME } from '@/lib/app-brand'
 import { cn } from '@/lib/cn'
 import { tapFeedback } from '@/lib/haptics'
 import { tr, useT } from '@/lib/i18n'
+import type { ComponentType } from 'react'
+import WhatsAppIcon from '@/components/icons/WhatsAppIcon'
 
 type Tab = 'all' | 'following'
 
@@ -131,7 +133,7 @@ export default function QarisPage() {
           <h2 className="mb-2.5 text-[0.9375rem] font-semibold text-[var(--home-heading)]">{t('Invite friends')}</h2>
           <div className="flex justify-between gap-2">
             <InviteTarget
-              icon={MessageCircle}
+              icon={WhatsAppIcon}
               tone="#25d366"
               label="WhatsApp"
               href={`https://wa.me/?text=${encodeURIComponent(`${inviteText()}\n${INVITE_URL}`)}`}
@@ -243,7 +245,7 @@ function InviteTarget({
   href,
   onClick,
 }: {
-  icon: LucideIcon
+  icon: ComponentType<{ className?: string; strokeWidth?: number | string }>
   label: string
   tone?: string
   href?: string

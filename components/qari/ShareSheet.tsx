@@ -16,7 +16,6 @@ import {
   LayoutList,
   Link2,
   Lock,
-  MessageCircle,
   Music2,
   Pencil,
   RotateCcw,
@@ -64,6 +63,8 @@ import { useAppSettings } from '@/hooks/useAppSettings'
 import { useQariTextMode } from '@/lib/qari-text-mode'
 import { setAppSettings } from '@/lib/app-settings'
 import { DEFAULT_TRANSLATION_EDITION, TRANSLATION_LANGUAGES, translationLanguageLabel } from '@/lib/translations'
+import type { ComponentType } from 'react'
+import WhatsAppIcon from '@/components/icons/WhatsAppIcon'
 
 type Stage =
   | { name: 'choose' }
@@ -400,7 +401,7 @@ ${url}`)
               <MoreTarget
                 href={`https://wa.me/?text=${encodeURIComponent(`${shareTitle}\n${shareUrl}`)}`}
                 tone="#25d366"
-                icon={MessageCircle}
+                icon={WhatsAppIcon}
                 label="WhatsApp"
               />
               <MoreTarget
@@ -684,7 +685,7 @@ function MoreTarget({
   disabled,
   onClick,
 }: {
-  icon: typeof Film
+  icon: ComponentType<{ className?: string; strokeWidth?: number | string }>
   label: string
   tone?: string
   href?: string

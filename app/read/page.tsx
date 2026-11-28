@@ -53,7 +53,6 @@ import { useBackGoesHome } from '@/hooks/useBackGoesHome'
 import { applyThemeToDocument, READING_MODES, setAppSettings, THEME_MODES } from '@/lib/app-settings'
 import { isBookmarked, toggleBookmark } from '@/lib/bookmarks'
 import { cn } from '@/lib/cn'
-import { readPlaybackReciterId } from '@/lib/reciters'
 import { useLocalReciters } from '@/lib/verified-reciters'
 import {
   clampPage,
@@ -414,8 +413,7 @@ function ReadPageContent() {
     position: recitationPosition,
     seekTo: seekRecitation,
   } = usePageRecitation({
-      // A verified qari has recorded only some surahs: the others are read by the default reciter.
-      reciterId: readPlaybackReciterId(reciterId, Number(pageVerses[0]?.verse_key.split(':')[0]) || 0),
+      reciterId,
       verses: pageVerses,
       onPageFinished: handleRecitationPageComplete,
       onSingleVerseEnd: (verseKey) => arabicVerseEndRef.current(verseKey),

@@ -493,37 +493,19 @@ export default function QariProfile() {
         ) : videoView && shown && (shown.length > 0 || draftsTile) ? (
           <RecitationGrid flush first={draftsTile} items={shown} onOpen={(startId) => setCardsOpen({ items: shown, startId, autoplay: true })} />
         ) : list.length === 0 ? (
-          (tab === 'recitations' && myUploads.length > 0) || ayahCards.length > 0 || (tab !== 'favourites' && !fresh) ? null : tab === 'favourites' ? (
-            <EmptyState
-              Icon={Heart}
-              title={t('Nothing saved yet')}
-              body={t('Tap the heart on a recitation and it will be waiting here.')}
-              action={{ label: t('Explore Qari'), href: '/qari' }}
-            />
-          ) : tab === 'private' ? (
-            <EmptyState
-              Icon={Lock}
-              title={t('No private recitations')}
-              body={
-                isMe
-                  ? t('Post a recitation as Only me and it will be kept here, for you alone.')
-                  : t('Recitations set to Only me show here, for the admin.')
-              }
-            />
-          ) : isMe && privateRecitations && privateRecitations.length > 0 ? (
-            // Just a line of text, no card: the lock above already holds the private ones.
+          (tab === 'recitations' && myUploads.length > 0) || ayahCards.length > 0 || (tab !== 'favourites' && !fresh) ? null : (
+            // Just a line of text under the tabs, no card.
             <p className="qari-enter home-serif py-6 text-center text-base font-medium tracking-[-0.01em] text-[var(--home-heading)]">
-              {t('Nothing public yet')}
+              {tab === 'favourites'
+                ? t('Nothing saved yet')
+                : tab === 'private'
+                  ? t('No private recitations')
+                  : isMe && privateRecitations && privateRecitations.length > 0
+                    ? t('Nothing public yet')
+                    : isMe
+                      ? t('No recitations yet')
+                      : t('Nothing published yet')}
             </p>
-          ) : isMe ? (
-            <EmptyState
-              Icon={Mic}
-              title={t('No recitations yet')}
-              body={t('Record a few ayahs and they will appear here.')}
-              action={{ label: t('Record one'), href: '/qari/record', Icon: Mic }}
-            />
-          ) : (
-            <EmptyState Icon={Mic} title={t('Nothing published yet')} body={`${displayName} hasn't published anything yet.`} />
           )
         ) : (
           <RecitationCards>

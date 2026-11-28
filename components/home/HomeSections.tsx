@@ -322,7 +322,7 @@ export function FavouriteSheikhs() {
 
   return (
     <section aria-label={t('Your favourites')}>
-      <SectionTitle star more={{ href: '/listen?reciters=1', label: t('See all') }}>
+      <SectionTitle star more={{ href: '/listen', label: t('See all') }}>
         {t('Your favourites')}
       </SectionTitle>
       <div className="grid grid-cols-3 gap-2">
