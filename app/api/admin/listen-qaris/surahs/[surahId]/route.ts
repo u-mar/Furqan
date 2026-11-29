@@ -63,6 +63,9 @@ export async function DELETE(req: NextRequest, context: { params: Promise<{ sura
  * the next ayah's start (the last to the recording's end). A mark must fall between the ayat on
  * either side of it.
  */
+/** The shortest an ayah can be. */
+const MIN_AYAH_MS = 500
+
 async function markAyat(row: ListenSurah, marks: unknown) {
   if (!['checked', 'approved', 'rejected'].includes(row.status)) {
     return NextResponse.json({ error: 'Wait for the check to finish.' }, { status: 409 })
@@ -86,14 +89,16 @@ async function markAyat(row: ListenSurah, marks: unknown) {
   }
   const order = [...starts.entries()].sort((a, b) => a[0] - b[0])
   for (let i = 1; i < order.length; i++) {
-    if (order[i][1] <= order[i - 1][1]) {
+    // No ayah is shorter than this: a mark a few milliseconds after the one before is a slip.
+    if (order[i][1] < order[i - 1][1] + MIN_AYAH_MS) {
       const [ayah] = order[i]
-      const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`
+      const clock = (ms: number) =>
+        `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`
       return NextResponse.json(
         {
           error:
-            `Ayah ${ayah} must start after ayah ${order[i - 1][0]} (${clock(order[i - 1][1])}). ` +
-            `If ayah ${order[i - 1][0]} is in the wrong place, move it first (Fix where an ayah starts).`,
+            `Ayah ${ayah} must start at least half a second after ayah ${order[i - 1][0]} (${clock(order[i - 1][1])}). ` +
+            `If ayah ${order[i - 1][0]} is in the wrong place, change its time too and save them together.`,
         },
         { status: 400 }
       )

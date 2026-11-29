@@ -1373,10 +1373,21 @@ function Line({ ok, label, detail, note }: { ok: boolean; label: string; detail:
 }
 
 /**
- * Where each ayah starts in the recording, and the way to set it by hand: play it, pause where an
- * ayah begins, and mark it there. For ayat the check could not find, and for ones it put in the
- * wrong place (move that one first, then mark the ones after it). Each start must come after the
- * ayah before it.
+ * "1:56.860", "116.86" or "1:56" → seconds; null when it is not a time.
+ */
+function parseClock(text: string): number | null {
+  const value = text.trim()
+  if (!value) return null
+  const parts = value.split(':')
+  if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) return null
+  return parts.reduce((total, part) => total * 60 + Number(part), 0)
+}
+
+/**
+ * Where each ayah starts in the recording, and setting any of them by hand: type the time (to the
+ * millisecond), or play the recording above, pause where the ayah begins and take that time. Several
+ * can be changed and saved together, so ayat in the wrong place can be put right in one go. Each
+ * start must come at least half a second after the ayah before it.
  */
 function MarkMissing({
   surah,
@@ -1390,19 +1401,23 @@ function MarkMissing({
   onError: (message: string) => void
 }) {
   const [now, setNow] = useState(0)
-  const [busy, setBusy] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
   const missing = surah.report?.ayahs.missing ?? []
-  // Open by itself when something is missing; otherwise there to correct a misplaced ayah.
   const [showAll, setShowAll] = useState(false)
+  const [find, setFind] = useState('')
+  /** Edited, not yet saved: ayah → the time as typed. */
+  const [draft, setDraft] = useState<Record<number, string>>({})
   useEffect(() => {
     const el = audio.current
     if (!el) return
     const tick = () => setNow(el.currentTime)
     el.addEventListener('timeupdate', tick)
     el.addEventListener('seeked', tick)
+    el.addEventListener('pause', tick)
     return () => {
       el.removeEventListener('timeupdate', tick)
       el.removeEventListener('seeked', tick)
+      el.removeEventListener('pause', tick)
     }
   }, [audio])
 
@@ -1412,7 +1427,13 @@ function MarkMissing({
     return t ? t[0] / 1000 : null
   }
   const marked = new Set(surah.report?.marked ?? [])
-  const rows = showAll ? Array.from({ length: total }, (_, i) => i + 1) : missing
+  const wanted = Number(find)
+  const rows =
+    Number.isInteger(wanted) && wanted >= 1 && wanted <= total
+      ? [wanted]
+      : showAll
+        ? Array.from({ length: total }, (_, i) => i + 1)
+        : [...new Set([...missing, ...Object.keys(draft).map(Number)])].sort((a, b) => a - b)
 
   const playFrom = (at: number) => {
     const el = audio.current
@@ -1420,15 +1441,20 @@ function MarkMissing({
     el.currentTime = Math.max(0, at)
     void el.play().catch(() => {})
   }
+  const edits = Object.entries(draft)
+  const bad = edits.filter(([, text]) => parseClock(text) === null).map(([a]) => Number(a))
 
-  const mark = async (ayah: number) => {
-    setBusy(ayah)
+  const save = async () => {
+    if (!edits.length || bad.length) return
+    setSaving(true)
     try {
-      onChange(await api<AdminListenSurah>(`/api/admin/listen-qaris/surahs/${surah.id}`, json({ action: 'mark', marks: { [ayah]: audio.current?.currentTime ?? now } })))
+      const marks = Object.fromEntries(edits.map(([ayah, text]) => [ayah, parseClock(text)]))
+      onChange(await api<AdminListenSurah>(`/api/admin/listen-qaris/surahs/${surah.id}`, json({ action: 'mark', marks })))
+      setDraft({})
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Could not mark that ayah.')
+      onError(err instanceof Error ? err.message : 'Could not save those times.')
     } finally {
-      setBusy(null)
+      setSaving(false)
     }
   }
 
@@ -1436,53 +1462,98 @@ function MarkMissing({
     <div className={cn('mt-3 rounded-lg border p-3', missing.length ? 'border-amber-500/30 bg-amber-500/5' : 'border-[var(--home-card-border)]')}>
       <div className="flex flex-wrap items-center gap-2">
         <p className={cn('flex items-center gap-1.5 text-xs font-semibold', missing.length ? 'text-amber-800 dark:text-amber-200' : 'text-[var(--home-heading)]')}>
-          <MapPin className="h-3.5 w-3.5" /> {missing.length ? 'Mark the missing ayahs yourself' : 'Ayah starts'}
+          <MapPin className="h-3.5 w-3.5" /> {missing.length ? `${missing.length} ayah${missing.length === 1 ? '' : 's'} not found` : 'Ayah times'}
         </p>
-        <button type="button" className="ml-auto text-xs text-[var(--home-sage-deep)] underline-offset-2 hover:underline" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? (missing.length ? 'Only the missing ones' : 'Hide') : 'Fix where an ayah starts'}
+        <input
+          value={find}
+          onChange={(e) => setFind(e.target.value.replace(/\D/g, ''))}
+          inputMode="numeric"
+          placeholder="Ayah no."
+          aria-label="Go to ayah"
+          className="ml-auto w-24 rounded-lg border border-[var(--home-card-border)] bg-[var(--home-card-bg)] px-2 py-1 text-xs text-[var(--home-heading)]"
+        />
+        <button type="button" className="text-xs text-[var(--home-sage-deep)] underline-offset-2 hover:underline" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? 'Show fewer' : 'Edit all ayah times'}
         </button>
       </div>
+      <p className="mt-1 text-xs leading-relaxed text-[var(--home-muted)]">
+        Type where an ayah starts (like 1:56.860), or pause the recording where it begins and tap Use{' '}
+        <span className="font-semibold tabular-nums text-[var(--home-heading)]">{preciseClock(now)}</span>. Change as many as you need, then save them together.
+      </p>
       {rows.length ? (
-        <>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--home-muted)]">
-            Play the recording above and pause where an ayah begins, then tap Mark here. If an ayah before it is in the wrong place, move that one first.
-            Now at <span className="font-semibold tabular-nums text-[var(--home-heading)]">{preciseClock(now)}</span>.
-          </p>
-          <ul className="mt-2 divide-y divide-[var(--home-card-border)]">
-            {rows.map((ayah) => {
-              const at = startOf(ayah)
-              const gone = at === null
-              let prev: number | null = null
-              for (let a = ayah - 1; a >= 1 && prev === null; a--) prev = startOf(a)
-              return (
-                <li key={ayah} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className={cn('w-16 text-sm font-semibold', gone ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--home-heading)]')}>Ayah {ayah}</span>
-                  {gone ? (
-                    <span className="text-xs text-amber-700 dark:text-amber-300">not found</span>
-                  ) : (
-                    <button type="button" className="text-xs tabular-nums text-[var(--home-sage-deep)] underline-offset-2 hover:underline" onClick={() => playFrom(at)}>
-                      starts {preciseClock(at)}
-                      {marked.has(ayah) ? ' · marked' : ''}
-                    </button>
+        <ul className="mt-2 divide-y divide-[var(--home-card-border)]">
+          {rows.map((ayah) => {
+            const at = startOf(ayah)
+            const text = draft[ayah]
+            const edited = text !== undefined
+            const invalid = edited && parseClock(text) === null
+            return (
+              <li key={ayah} className="flex flex-wrap items-center gap-2 py-2">
+                <span className={cn('w-16 text-sm font-semibold', at === null ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--home-heading)]')}>Ayah {ayah}</span>
+                <input
+                  value={edited ? text : at !== null ? preciseClock(at) : ''}
+                  placeholder="not found"
+                  onChange={(e) => setDraft((d) => ({ ...d, [ayah]: e.target.value }))}
+                  aria-label={`Ayah ${ayah} starts at`}
+                  className={cn(
+                    'w-28 rounded-lg border bg-[var(--home-card-bg)] px-2 py-1 text-sm tabular-nums text-[var(--home-heading)]',
+                    invalid ? 'border-red-500' : edited ? 'border-[var(--home-sage-deep)]' : 'border-[var(--home-card-border)]'
                   )}
-                  {gone && prev !== null ? (
-                    <button type="button" className="text-xs text-[var(--home-sage-deep)] underline-offset-2 hover:underline" onClick={() => playFrom(prev)}>
-                      play from {preciseClock(prev)}
+                />
+                {marked.has(ayah) && !edited ? <span className="text-[11px] text-[var(--home-muted)]">set by hand</span> : null}
+                <span className="ml-auto flex items-center gap-1.5">
+                  {at !== null || (edited && !invalid) ? (
+                    <button
+                      type="button"
+                      className={cn(secondary, 'px-2.5 py-1.5 text-xs')}
+                      onClick={() => playFrom(edited && !invalid ? (parseClock(text) as number) : (at as number))}
+                    >
+                      <Play className="h-3 w-3" /> Play
                     </button>
                   ) : null}
                   <button
                     type="button"
-                    className={cn(gone ? primary : secondary, 'ml-auto py-1.5 text-xs')}
-                    disabled={busy !== null}
-                    onClick={() => void mark(ayah)}
+                    className={cn(secondary, 'px-2.5 py-1.5 text-xs tabular-nums')}
+                    onClick={() => setDraft((d) => ({ ...d, [ayah]: preciseClock(audio.current?.currentTime ?? now) }))}
                   >
-                    {busy === ayah ? 'Saving…' : `${gone ? 'Mark' : 'Move'} here · ${preciseClock(now)}`}
+                    Use {preciseClock(now)}
                   </button>
-                </li>
-              )
-            })}
-          </ul>
-        </>
+                  {edited ? (
+                    <button
+                      type="button"
+                      aria-label="Undo"
+                      className="rounded-lg p-1.5 text-[var(--home-muted)] hover:text-[var(--home-heading)]"
+                      onClick={() =>
+                        setDraft((d) => {
+                          const next = { ...d }
+                          delete next[ayah]
+                          return next
+                        })
+                      }
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="mt-2 text-xs text-[var(--home-muted)]">Every ayah was found. Type an ayah number above, or edit them all, to change a time.</p>
+      )}
+      {edits.length ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--home-card-border)] pt-3">
+          <p className="min-w-0 flex-1 text-xs text-[var(--home-muted)]">
+            {bad.length ? `Ayah ${bad.join(', ')}: not a time (use 1:56.860).` : `${edits.length} changed, not saved yet.`}
+          </p>
+          <button type="button" className={secondary} onClick={() => setDraft({})} disabled={saving}>
+            Cancel
+          </button>
+          <button type="button" className={primary} onClick={() => void save()} disabled={saving || bad.length > 0}>
+            {saving ? 'Saving…' : 'Save times'}
+          </button>
+        </div>
       ) : null}
     </div>
   )
