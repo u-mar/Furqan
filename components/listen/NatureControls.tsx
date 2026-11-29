@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   AudioWaveform,
   Bird,
@@ -15,7 +15,6 @@ import {
   House,
   Leaf,
   type LucideIcon,
-  Moon,
   MoonStar,
   Mountain,
   Pause,
@@ -28,7 +27,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { SleepLeft } from '@/components/listen/SleepControls'
+import { SleepLeft, SleepPanel } from '@/components/listen/SleepControls'
 import SettingsSheet from '@/components/settings/SettingsSheet'
 import { useListenState } from '@/hooks/useListen'
 import { BOTTOM_NAV_HEIGHT_REM, BOTTOM_NAV_RAISE_REM } from '@/lib/bottom-nav'
@@ -81,14 +80,14 @@ function useNatureOffline() {
   return useSyncExternalStore(subscribeNatureOffline, getNatureOffline, getServerNatureOffline)
 }
 
-/** The moon at the top of Listen: plain while quiet, the sound playing (and any sleep time) once on. */
-export function NatureButton({ onOpen }: { onOpen: () => void }) {
+/** "Nature mode" at the top of Listen: the words while quiet, the sound playing (and any sleep time) once on. */
+export function NatureButton({ onOpen }: { onOpen: (tab?: NatureTab) => void }) {
   const t = useT()
   const { sounds, playing } = useNature()
   const { sleep } = useListenState()
-  const open = () => {
+  const open = (tab?: NatureTab) => {
     tapFeedback()
-    onOpen()
+    onOpen(tab)
   }
 
   if (playing && sounds.length) {
@@ -96,7 +95,7 @@ export function NatureButton({ onOpen }: { onOpen: () => void }) {
     return (
       <button
         type="button"
-        onClick={open}
+        onClick={() => open('nature')}
         aria-label={t('Nature mode is on')}
         className="nature-accent fx-pop-in fx-press ed-focus flex h-[42px] min-w-0 shrink-0 items-center gap-[7px] rounded-full bg-[var(--home-card-bg)] pl-3 pr-3.5 text-[0.84375rem] font-semibold tabular-nums text-[var(--home-sage-deep)] shadow-[var(--home-lift-sm)]"
       >
@@ -118,19 +117,25 @@ export function NatureButton({ onOpen }: { onOpen: () => void }) {
     return (
       <button
         type="button"
-        onClick={open}
+        onClick={() => open('sleep')}
         aria-label={t('Sleep mode is on')}
-        className="fx-pop-in fx-press ed-focus flex h-[42px] shrink-0 items-center gap-[7px] rounded-full bg-[var(--home-card-bg)] pl-3 pr-3.5 text-[0.84375rem] font-semibold tabular-nums text-[var(--home-sage-deep)] shadow-[var(--home-lift-sm)]"
+        className="nature-accent fx-pop-in fx-press ed-focus flex h-[42px] shrink-0 items-center gap-1 rounded-full bg-[var(--home-card-bg)] px-4 text-[0.84375rem] font-semibold tabular-nums text-[var(--home-sage-deep)] shadow-[var(--home-lift-sm)]"
       >
-        <Moon className="h-4 w-4 fill-current text-[var(--home-sage)]" strokeWidth={1.9} />
-        <SleepLeft fallback={t('On')} />
+        {t('Sleep')}
+        <span className="font-medium text-[var(--home-muted)]">
+          · <SleepLeft fallback={t('On')} />
+        </span>
       </button>
     )
   }
 
   return (
-    <button type="button" onClick={open} className="home-round ed-focus" aria-label={t('Nature mode')}>
-      <Moon className="h-[19px] w-[19px]" strokeWidth={1.9} />
+    <button
+      type="button"
+      onClick={() => open()}
+      className="fx-press ed-focus flex h-[42px] shrink-0 items-center rounded-full bg-[var(--home-card-bg)] px-4 text-[0.84375rem] font-semibold text-[var(--home-heading)] shadow-[var(--home-lift-sm)]"
+    >
+      {t('Nature mode')}
     </button>
   )
 }
@@ -163,11 +168,21 @@ export function NatureChip({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-/** Choose the sounds (up to three at once), set how loud, and reach the sleep timer. */
-export function NatureSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export type NatureTab = 'nature' | 'sleep'
+
+/** Nature mode: the sounds (up to three at once) and how loud, with Sleep mode in the tab beside them. */
+export function NatureSheet({ open, onClose, tab: initialTab = 'nature' }: { open: boolean; onClose: () => void; tab?: NatureTab }) {
   const t = useT()
+  const [tab, setTab] = useState<NatureTab>(initialTab)
+  // Each time it opens, on the tab it was opened for.
+  const [seen, setSeen] = useState({ open, initialTab })
+  if (seen.open !== open || seen.initialTab !== initialTab) {
+    setSeen({ open, initialTab })
+    if (open) setTab(initialTab)
+  }
   const { sounds, playing, volume } = useNature()
   const { saved, saving, online } = useNatureOffline()
+  const { sleep } = useListenState()
   const percent = Math.round(volume * 100)
 
   // The sounds most played (lib/nature-sounds.ts, `ahead`: about 12 MB) kept on the phone the first time
@@ -188,122 +203,147 @@ export function NatureSheet({ open, onClose }: { open: boolean; onClose: () => v
     <SettingsSheet
       open={open}
       title={t('Nature mode')}
-      description={t('Sounds of nature, on their own or under the recitation.')}
       onClose={onClose}
+      panelClassName="nature-sheet"
     >
-      <div className="nature-accent">
-        {/* What is playing now, large, with pause and the way to turn it all off beside it (as in Sleep mode). */}
-        <div className="sleep-status" data-on={on && playing ? 'true' : 'false'}>
-          <span className="sleep-status__moon" aria-hidden>
-            <StatusIcon className="h-6 w-6" strokeWidth={1.8} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[1.25rem] font-semibold leading-tight text-[var(--home-heading)]">
-              {on ? sounds.map(natureName).join(' · ') : t('Off')}
-            </span>
-            <span className="mt-0.5 block text-[0.8125rem] text-[var(--home-muted)]">
-              {on ? (playing ? t('Playing') : t('Paused')) : t('Choose up to three sounds')}
-            </span>
-          </span>
-          {on ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  tapFeedback()
-                  toggleNature()
-                }}
-                aria-label={playing ? t('Pause') : t('Play')}
-                className="fx-press ed-focus flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--home-heading)_10%,transparent)] text-[var(--home-heading)]"
-              >
-                {playing ? (
-                  <Pause className="h-[16px] w-[16px] fill-current" strokeWidth={1.9} />
-                ) : (
-                  <Play className="ml-0.5 h-[16px] w-[16px] fill-current" strokeWidth={1.9} />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  tapFeedback()
-                  stopNature()
-                }}
-                aria-label={t('Turn off')}
-                className="fx-press ed-focus flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--home-heading)_10%,transparent)] text-[var(--home-heading)]"
-              >
-                <X className="h-[17px] w-[17px]" strokeWidth={2.2} />
-              </button>
-            </>
-          ) : null}
-        </div>
-
-        {/* The sounds, as Sleep mode's choices, under their headings: a tap adds one to the mix, or takes it out. */}
-        <div className="mt-1">
-          {NATURE_GROUPS.map((group) => {
-            const members = NATURE_SOUNDS.filter((sound) => sound.group === group.id)
-            if (!members.length) return null
-            return (
-              <section key={group.id} className="mt-3" aria-label={t(group.name)}>
-                <h3 className="mx-1 mb-1.5 text-[0.75rem] font-semibold text-[var(--home-muted)]">{t(group.name)}</h3>
-                <div className="grid grid-cols-4 gap-2">
-                  {members.map((sound) => {
-                    const Icon = ICONS[sound.id]
-                    const chosen = sounds.includes(sound.id)
-                    return (
-                      <button
-                        key={sound.id}
-                        type="button"
-                        role="checkbox"
-                        aria-checked={chosen}
-                        onClick={() => {
-                          tapFeedback()
-                          toggleNatureSound(sound.id)
-                        }}
-                        // Offline, a sound never kept cannot play: shown faded (a tap says why).
-                        className={`sleep-chip nature-chip ed-focus${!online && !saved.has(sound.id) ? ' nature-chip--away' : ''}`}
-                      >
-                        <Icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
-                        <span className="mt-1 line-clamp-2 px-1 text-center text-[0.65625rem] font-semibold leading-tight">
-                          {natureName(sound.id)}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-            )
-          })}
-        </div>
-
-        {on ? (
-          // Left to right in Arabic too: the slider's fill is drawn from the left.
-          <div dir="ltr" className="sleep-status mt-3 !py-3">
-            <Volume1 className="h-4 w-4 shrink-0 text-[var(--home-muted)]" strokeWidth={1.9} aria-hidden />
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={percent}
-              onChange={(e) => setNatureVolume(Number(e.target.value) / 100)}
-              aria-label={t('Volume')}
-              className="listen-seek min-w-0 flex-1"
-              style={{ ['--fill' as string]: `${percent}%` }}
-            />
-            <Volume2 className="h-4 w-4 shrink-0 text-[var(--home-muted)]" strokeWidth={1.9} aria-hidden />
-          </div>
-        ) : null}
-
-        <p className="mx-1 mt-3 text-[0.78125rem] leading-relaxed text-[var(--home-muted)]">
-          {t('Mix up to three sounds. Sleep mode stops them with the recitation.')}{' '}
-          {saving !== null
-            ? t('Saving the sounds for offline · {percent}%', { percent: saving })
-            : saved.size >= NATURE_SOUNDS.length
-              ? t('All the sounds are on this phone, so they play offline too.')
-              : t('A sound you play stays on this phone, so it plays offline too.')}
-        </p>
-
+      <div role="tablist" aria-label={t('Nature mode')} className="ed-seg mb-2.5 grid-cols-2">
+        {(['nature', 'sleep'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-pressed={tab === id}
+            onClick={() => {
+              tapFeedback()
+              setTab(id)
+            }}
+            className="ed-seg__item ed-focus flex h-8 items-center justify-center gap-1.5 px-4 text-[0.75rem] font-semibold"
+          >
+            {id === 'nature' ? t('Nature') : t('Sleep')}
+            {id === 'nature' && on && playing ? <span className="h-1.5 w-1.5 rounded-full bg-[var(--home-sage)]" aria-hidden /> : null}
+            {id === 'sleep' && sleep ? (
+              <span className="font-medium tabular-nums opacity-70">
+                <SleepLeft fallback={t('On')} />
+              </span>
+            ) : null}
+          </button>
+        ))}
       </div>
+      {tab === 'sleep' ? (
+        <SleepPanel hint={false} />
+      ) : (
+        <div className="nature-accent">
+          {/* What is playing now, large, with pause and the way to turn it all off beside it (as in Sleep mode). */}
+          <div className="sleep-status" data-on={on && playing ? 'true' : 'false'}>
+            <span className="sleep-status__moon" aria-hidden>
+              <StatusIcon className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[0.9375rem] font-semibold leading-tight text-[var(--home-heading)]">
+                {on ? sounds.map(natureName).join(' · ') : t('Off')}
+              </span>
+              <span className="block text-[0.6875rem] text-[var(--home-muted)]">
+                {on ? (playing ? t('Playing') : t('Paused')) : t('Choose up to three sounds')}
+              </span>
+            </span>
+            {on ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    tapFeedback()
+                    toggleNature()
+                  }}
+                  aria-label={playing ? t('Pause') : t('Play')}
+                  className="fx-press ed-focus flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--home-heading)_10%,transparent)] text-[var(--home-heading)]"
+                >
+                  {playing ? (
+                    <Pause className="h-[14px] w-[14px] fill-current" strokeWidth={1.9} />
+                  ) : (
+                    <Play className="ml-0.5 h-[14px] w-[14px] fill-current" strokeWidth={1.9} />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    tapFeedback()
+                    stopNature()
+                  }}
+                  aria-label={t('Turn off')}
+                  className="fx-press ed-focus flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--home-heading)_10%,transparent)] text-[var(--home-heading)]"
+                >
+                  <X className="h-[15px] w-[15px]" strokeWidth={2.2} />
+                </button>
+              </>
+            ) : null}
+          </div>
+
+          {/* The sounds, as Sleep mode's choices, under their headings: a tap adds one to the mix, or takes it out. */}
+          <div className="mt-1">
+            {NATURE_GROUPS.map((group) => {
+              const members = NATURE_SOUNDS.filter((sound) => sound.group === group.id)
+              if (!members.length) return null
+              return (
+                <section key={group.id} className="mt-2.5" aria-label={t(group.name)}>
+                  <h3 className="mx-1 mb-1 text-[0.625rem] font-semibold text-[var(--home-muted)]">{t(group.name)}</h3>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {members.map((sound) => {
+                      const Icon = ICONS[sound.id]
+                      const chosen = sounds.includes(sound.id)
+                      return (
+                        <button
+                          key={sound.id}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={chosen}
+                          onClick={() => {
+                            tapFeedback()
+                            toggleNatureSound(sound.id)
+                          }}
+                          // Offline, a sound never kept cannot play: shown faded (a tap says why).
+                          className={`sleep-chip nature-chip ed-focus${!online && !saved.has(sound.id) ? ' nature-chip--away' : ''}`}
+                        >
+                          <Icon className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden />
+                          <span className="mt-0.5 line-clamp-2 px-1 text-center text-[0.5625rem] font-semibold leading-tight">
+                            {natureName(sound.id)}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+
+          {on ? (
+            // Left to right in Arabic too: the slider's fill is drawn from the left.
+            <div dir="ltr" className="sleep-status mt-2.5 !py-2.5">
+              <Volume1 className="h-4 w-4 shrink-0 text-[var(--home-muted)]" strokeWidth={1.9} aria-hidden />
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={percent}
+                onChange={(e) => setNatureVolume(Number(e.target.value) / 100)}
+                aria-label={t('Volume')}
+                className="listen-seek min-w-0 flex-1"
+                style={{ ['--fill' as string]: `${percent}%` }}
+              />
+              <Volume2 className="h-4 w-4 shrink-0 text-[var(--home-muted)]" strokeWidth={1.9} aria-hidden />
+            </div>
+          ) : null}
+
+          {saving !== null ? (
+            <p className="mx-1 mt-2.5 text-[0.75rem] tabular-nums text-[var(--home-muted)]">
+              {t('Saving the sounds for offline · {percent}%', { percent: saving })}
+            </p>
+          ) : null}
+
+        </div>
+      )}
     </SettingsSheet>
   )
 }

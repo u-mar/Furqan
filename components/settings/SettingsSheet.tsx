@@ -13,13 +13,15 @@ interface SettingsSheetProps {
   description?: string
   onClose: () => void
   children: ReactNode
+  /** Added to the panel, to give one sheet its own look. */
+  panelClassName?: string
 }
 
 /**
  * The detail behind a settings row. The list stays short and scannable; the
  * choices, downloads and forms open here, over it.
  */
-export default function SettingsSheet({ open, title, description, onClose, children }: SettingsSheetProps) {
+export default function SettingsSheet({ open, title, description, onClose, children, panelClassName = '' }: SettingsSheetProps) {
   const t = useT()
   useCloseOnBack(open, onClose)
   // Held in a ref so an inline onClose does not re-run the effect every render.
@@ -52,7 +54,7 @@ export default function SettingsSheet({ open, title, description, onClose, child
       onClick={() => closeRef.current()}
     >
       <div
-        className="qari-sheet__panel relative flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-[1.75rem] bg-[var(--home-card-bg)] shadow-[var(--home-lift)] sm:rounded-[1.75rem]"
+        className={`qari-sheet__panel relative flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-[1.75rem] bg-[var(--home-card-bg)] shadow-[var(--home-lift)] sm:rounded-[1.75rem] ${panelClassName}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 px-5 pt-3">

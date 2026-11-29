@@ -130,6 +130,7 @@ export const LISTEN: Dict = {
   Night: { so: 'Habeen', ar: 'ليل' },
   Water: { so: 'Biyo', ar: 'ماء' },
   Nature: { so: 'Dabeecad', ar: 'الطبيعة' },
+  Sleep: { so: 'Hurdo', ar: 'النوم' },
   Fireplace: { so: 'Dab', ar: 'موقد' },
   'Stops at the end of this surah': { so: 'Wuxuu istaagayaa dhammaadka suuraddan', ar: 'يتوقف عند نهاية هذه السورة' },
   'Saved for offline': { so: 'Waxaa loo keydiyay internet la’aan', ar: 'محفوظ للاستخدام دون اتصال' },

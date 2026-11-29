@@ -11,7 +11,7 @@ import NowPlayingSheet from '@/components/listen/NowPlayingSheet'
 import { Equalizer } from '@/components/listen/PlayerControls'
 import ReciterAvatar from '@/components/listen/ReciterAvatar'
 import ReciterPickerSheet from '@/components/listen/ReciterPickerSheet'
-import { NatureButton, NatureDock, NatureSheet } from '@/components/listen/NatureControls'
+import { NatureButton, NatureDock, NatureSheet, type NatureTab } from '@/components/listen/NatureControls'
 import { SleepSheet } from '@/components/listen/SleepControls'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { useHydrated } from '@/hooks/useHydrated'
@@ -130,6 +130,7 @@ export default function ListenScreen() {
   const [playerOpen, setPlayerOpen] = useState(false)
   const [sleepOpen, setSleepOpen] = useState(false)
   const [natureOpen, setNatureOpen] = useState(false)
+  const [natureTab, setNatureTab] = useState<NatureTab>('nature')
 
   // Home's sheikhs open Listen with that sheikh chosen (?reciter=), its
   // "See all" with every reciter showing (?reciters=1), its player with Now
@@ -286,7 +287,12 @@ export default function ListenScreen() {
           </Link>
           <h1 className="min-w-0 flex-1 truncate text-[1.375rem] font-bold leading-tight tracking-[-0.01em] text-[var(--home-heading)]">
             {t('Listen')}</h1>
-          <NatureButton onOpen={() => setNatureOpen(true)} />
+          <NatureButton
+            onOpen={(tab) => {
+              setNatureTab(tab ?? 'nature')
+              setNatureOpen(true)
+            }}
+          />
         </header>
 
         {offline ? (
@@ -440,7 +446,11 @@ export default function ListenScreen() {
       />
       <NatureSheet
         open={natureOpen}
-        onClose={() => setNatureOpen(false)}
+        tab={natureTab}
+        onClose={() => {
+          setNatureOpen(false)
+          setNatureTab('nature')
+        }}
       />
       <SleepSheet open={sleepOpen} onClose={() => setSleepOpen(false)} />
       <ReciterPickerSheet

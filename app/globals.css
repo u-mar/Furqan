@@ -3706,20 +3706,26 @@ html.dark.black .nature-accent {
   outline: none;
 }
 
+/* Nature mode's sheet: black at night, with a hairline so it stands off the dimmed page. */
+html.dark .nature-sheet {
+  background: #000;
+  box-shadow: 0 -1px 0 0 rgba(255, 255, 255, 0.08), var(--home-lift);
+}
+
 /* Sleep mode's sheet: what it is doing now, then when to stop as large buttons. */
 .sleep-status {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
-  border-radius: 1.25rem;
-  padding: 0.875rem 1rem;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  padding: 0.625rem 0.75rem;
   background: color-mix(in srgb, var(--home-heading) 5%, transparent);
 }
 
 .sleep-status__moon {
   display: flex;
-  width: 3rem;
-  height: 3rem;
+  width: 2.375rem;
+  height: 2.375rem;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -3735,7 +3741,7 @@ html.dark.black .nature-accent {
 
 .sleep-chip {
   display: flex;
-  height: 4.75rem;
+  height: 3.75rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -3755,12 +3761,12 @@ html.dark.black .nature-accent {
 }
 /* Nature mode's sounds, sixteen of them: a smaller button than Sleep mode's choices. */
 .sleep-chip.nature-chip {
-  height: 3.875rem;
-  border-radius: 0.9375rem;
+  height: 3rem;
+  border-radius: 0.8125rem;
 }
 
 .sleep-chip--wide {
-  height: 3.25rem;
+  height: 2.75rem;
 }
 
 .sleep-chip:active {
