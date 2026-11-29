@@ -53,6 +53,7 @@ import BackgroundCover from '@/components/qari/BackgroundCover'
 import { askToSignIn } from '@/lib/account-prompt'
 import { cn } from '@/lib/cn'
 import { tr, useT } from '@/lib/i18n'
+import { makeRoom } from '@/lib/qari-room'
 
 const HINT_KEY = 'muyassar_qari_swipe_hint'
 
@@ -1088,6 +1089,9 @@ export default function SwipeFeed({
     for (const near of [items[clampedActive], items[clampedActive + 1], items[clampedActive + 2], items[clampedActive - 1]]) {
       if (near && near.kind !== 'ayah') void prefetchRecitationAudio(near)
     }
+    // The next one's room made into its file too, so it plays as a plain file the moment it lands.
+    const next = items[clampedActive + 1]
+    if (next && next.kind !== 'ayah') void makeRoom(next)
     // Once per length of the list, so a failed request is not retried in a loop.
     if (hasMore && !loadingMore && items.length > 0 && clampedActive >= items.length - 3 && askedAt.current !== items.length) {
       askedAt.current = items.length

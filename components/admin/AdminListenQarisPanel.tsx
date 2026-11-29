@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertTriangle, BadgeCheck, Check, ChevronLeft, Loader2, MapPin, Play, Plus, Scissors, Trash2, Upload, X } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, Check, ChevronLeft, Loader2, MapPin, Pause, Play, Plus, RotateCcw, Scissors, Trash2, Upload, X } from 'lucide-react'
 import AvatarCropper from '@/components/qari/AvatarCropper'
 import { cn } from '@/lib/cn'
 import type { AdminListenReciter, AdminListenSurah } from '@/lib/listen-qaris-server'
@@ -70,6 +70,273 @@ function clock(seconds: number): string {
   const m = Math.floor((s % 3600) / 60)
   const rest = String(s % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`
+}
+
+/** "2:03.812": a time to the millisecond, for marking where an ayah starts. */
+function preciseClock(seconds: number): string {
+  const ms = Math.max(0, Math.round(seconds * 1000))
+  const m = Math.floor(ms / 60000)
+  const s = Math.floor((ms % 60000) / 1000)
+  return `${m}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`
+}
+
+/** Seconds either side of the playhead that the close-up of the sound shows. */
+const WAVE_SPAN = 2.5
+/** Peaks per second in it: one every 5 ms. */
+const WAVE_RATE = 200
+/** Longer recordings are not drawn: decoding them all at once takes too much memory. */
+const WAVE_MAX_SECONDS = 30 * 60
+
+/** The loudest sample in every 5 ms of the recording, for drawing it. */
+async function wavePeaks(src: string): Promise<Float32Array | null> {
+  try {
+    const res = await fetch(src)
+    if (!res.ok) return null
+    const data = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await res.arrayBuffer())
+    if (data.duration > WAVE_MAX_SECONDS) return null
+    const samples = data.getChannelData(0)
+    const per = Math.max(1, Math.floor(data.sampleRate / WAVE_RATE))
+    const peaks = new Float32Array(Math.ceil(samples.length / per))
+    for (let i = 0; i < peaks.length; i++) {
+      let max = 0
+      const end = Math.min(samples.length, (i + 1) * per)
+      for (let j = i * per; j < end; j++) {
+        const v = Math.abs(samples[j])
+        if (v > max) max = v
+      }
+      peaks[i] = max
+    }
+    let top = 0
+    for (const v of peaks) if (v > top) top = v
+    if (top > 0) for (let i = 0; i < peaks.length; i++) peaks[i] /= top
+    return peaks
+  } catch {
+    return null
+  }
+}
+
+const NUDGES: [string, number][] = [
+  ['−1 s', -1],
+  ['−0.1', -0.1],
+  ['−0.01', -0.01],
+  ['+0.01', 0.01],
+  ['+0.1', 0.1],
+  ['+1 s', 1],
+]
+
+/**
+ * The recording, for marking ayat to the millisecond: a large play button, the time to the
+ * millisecond, steps of a second, a tenth and a hundredth, slower playback, and a close-up of the
+ * sound around the playhead (with the ayah starts on it) to click where a voice begins.
+ */
+function PrecisePlayer({
+  audio,
+  src,
+  starts,
+}: {
+  audio: React.RefObject<HTMLAudioElement | null>
+  src: string
+  starts: { ayah: number; at: number }[]
+}) {
+  const [now, setNow] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [peaks, setPeaks] = useState<Float32Array | null | undefined>(undefined)
+  const canvas = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void wavePeaks(src).then((p) => {
+      if (!cancelled) setPeaks(p)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [src])
+
+  // The time, smoothly while it plays (timeupdate alone comes only four times a second).
+  useEffect(() => {
+    const el = audio.current
+    if (!el) return
+    let frame = 0
+    const read = () => setNow(el.currentTime)
+    const loop = () => {
+      read()
+      frame = requestAnimationFrame(loop)
+    }
+    const onPlay = () => {
+      setPlaying(true)
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(loop)
+    }
+    const onPause = () => {
+      setPlaying(false)
+      cancelAnimationFrame(frame)
+      read()
+    }
+    const onMeta = () => setDuration(Number.isFinite(el.duration) ? el.duration : 0)
+    el.addEventListener('play', onPlay)
+    el.addEventListener('pause', onPause)
+    el.addEventListener('seeked', read)
+    el.addEventListener('loadedmetadata', onMeta)
+    onMeta()
+    return () => {
+      cancelAnimationFrame(frame)
+      el.removeEventListener('play', onPlay)
+      el.removeEventListener('pause', onPause)
+      el.removeEventListener('seeked', read)
+      el.removeEventListener('loadedmetadata', onMeta)
+    }
+  }, [audio])
+
+  const seek = useCallback(
+    (to: number) => {
+      const el = audio.current
+      if (!el) return
+      const end = duration || (Number.isFinite(el.duration) ? el.duration : 0)
+      el.currentTime = Math.max(0, end ? Math.min(end, to) : to)
+      setNow(el.currentTime)
+    },
+    [audio, duration]
+  )
+
+  const toggle = () => {
+    const el = audio.current
+    if (!el) return
+    if (el.paused) void el.play().catch(() => {})
+    else el.pause()
+  }
+
+  const replay = () => {
+    seek(now - 2)
+    void audio.current?.play().catch(() => {})
+  }
+
+  const setRate = (next: number) => {
+    setSpeed(next)
+    const el = audio.current
+    if (el) {
+      el.playbackRate = next
+      el.preservesPitch = true
+    }
+  }
+
+  // The close-up: WAVE_SPAN seconds either side of the playhead.
+  useEffect(() => {
+    const c = canvas.current
+    if (!c) return
+    const ratio = window.devicePixelRatio || 1
+    const width = c.clientWidth
+    const height = c.clientHeight
+    if (c.width !== Math.round(width * ratio)) c.width = Math.round(width * ratio)
+    if (c.height !== Math.round(height * ratio)) c.height = Math.round(height * ratio)
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    const style = getComputedStyle(c)
+    const wave = style.getPropertyValue('--wave').trim() || '#6b8f7e'
+    const mark = style.getPropertyValue('--mark').trim() || '#d4a24c'
+    const head = style.getPropertyValue('--head').trim() || '#e5484d'
+    const from = now - WAVE_SPAN
+    const toX = (t: number) => ((t - from) / (WAVE_SPAN * 2)) * width
+    // A tick every tenth of a second, taller on the whole seconds.
+    ctx.fillStyle = 'rgba(128,128,128,0.4)'
+    for (let tenth = Math.ceil(from * 10); tenth <= Math.floor((now + WAVE_SPAN) * 10); tenth++) {
+      ctx.fillRect(toX(tenth / 10), 0, 1, tenth % 10 === 0 ? 12 : 5)
+    }
+    if (peaks) {
+      ctx.fillStyle = wave
+      const mid = height / 2
+      for (let x = 0; x < width; x++) {
+        const i = Math.floor((from + (x / width) * WAVE_SPAN * 2) * WAVE_RATE)
+        if (i < 0 || i >= peaks.length) continue
+        const h = Math.max(1, peaks[i] * (height / 2 - 8))
+        ctx.fillRect(x, mid - h, 1, h * 2)
+      }
+    }
+    // Where each ayah starts now.
+    ctx.font = '600 11px system-ui, sans-serif'
+    for (const { ayah, at } of starts) {
+      if (at < from || at > now + WAVE_SPAN) continue
+      const x = toX(at)
+      ctx.fillStyle = mark
+      ctx.fillRect(x, 0, 2, height)
+      ctx.fillText(String(ayah), x + 4, height - 6)
+    }
+    ctx.fillStyle = head
+    ctx.fillRect(width / 2 - 1, 0, 2, height)
+  }, [now, peaks, starts])
+
+  return (
+    <div className="mt-3 rounded-xl border border-[var(--home-card-border)] bg-[var(--app-surface)] p-3">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? 'Pause' : 'Play'}
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--home-sage-deep)] text-white"
+        >
+          {playing ? <Pause className="h-6 w-6 fill-current" /> : <Play className="ml-0.5 h-6 w-6 fill-current" />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="text-[1.75rem] font-semibold leading-none tabular-nums text-[var(--home-heading)]">{preciseClock(now)}</p>
+          <p className="mt-1 text-xs tabular-nums text-[var(--home-muted)]">of {duration ? preciseClock(duration) : '…'}</p>
+        </div>
+        <button type="button" className={secondary} onClick={replay}>
+          <RotateCcw className="h-3.5 w-3.5" /> Replay 2 s
+        </button>
+      </div>
+
+      <input
+        type="range"
+        min={0}
+        max={duration || 0}
+        step={0.001}
+        value={Math.min(now, duration || now)}
+        onChange={(e) => seek(Number(e.target.value))}
+        aria-label="Position"
+        className="mt-3 w-full"
+      />
+
+      <canvas
+        ref={canvas}
+        className="mt-2 h-28 w-full cursor-crosshair rounded-lg bg-[var(--home-card-bg)] [--head:#e5484d] [--mark:#d4a24c] [--wave:var(--home-sage)]"
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect()
+          seek(now - WAVE_SPAN + ((e.clientX - box.left) / box.width) * WAVE_SPAN * 2)
+        }}
+      />
+      <p className="mt-1 text-[11px] text-[var(--home-muted)]">
+        {peaks === undefined
+          ? 'Drawing the sound…'
+          : peaks === null
+            ? 'The sound could not be drawn for this file; use the steps below.'
+            : 'Five seconds around the red line. Click where a voice begins to go there; the gold lines are where ayat start now.'}
+      </p>
+
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {NUDGES.map(([label, step]) => (
+          <button key={label} type="button" className={cn(secondary, 'px-2.5 py-1.5 text-xs tabular-nums')} onClick={() => seek(now + step)}>
+            {label}
+          </button>
+        ))}
+        <span className="ml-auto flex items-center gap-1">
+          {[1, 0.75, 0.5].map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setRate(r)}
+              className={cn(secondary, 'px-2.5 py-1.5 text-xs', speed === r && 'border-[var(--home-sage-deep)] text-[var(--home-sage-deep)]')}
+            >
+              {r}×
+            </button>
+          ))}
+        </span>
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -949,9 +1216,20 @@ function SurahRow({
 
       {open && surah.report ? <ReportView report={surah.report} onListen={listenAt} /> : null}
 
-      {hasFile && open ? <audio ref={audio} src={surah.audioUrl} controls preload="none" className="mt-3 w-full" /> : null}
+      {hasFile && open ? (
+        <>
+          <audio ref={audio} src={surah.audioUrl} preload="metadata" crossOrigin="anonymous" className="hidden" />
+          {surah.audioUrl ? (
+            <PrecisePlayer
+              audio={audio}
+              src={surah.audioUrl}
+              starts={Object.entries(surah.timings ?? {}).map(([key, [from]]) => ({ ayah: Number(key.split(':')[1]), at: from / 1000 }))}
+            />
+          ) : null}
+        </>
+      ) : null}
 
-      {hasFile && open && surah.report?.ayahs.missing.length ? (
+      {hasFile && open && surah.report ? (
         <MarkMissing surah={surah} audio={audio} onChange={onChange} onError={onError} />
       ) : null}
 
@@ -1095,8 +1373,10 @@ function Line({ ok, label, detail, note }: { ok: boolean; label: string; detail:
 }
 
 /**
- * Ayat the check could not find but are in the recording: play it, pause where one starts, and mark
- * it there. Each mark must come after the ayah before it and before the one after.
+ * Where each ayah starts in the recording, and the way to set it by hand: play it, pause where an
+ * ayah begins, and mark it there. For ayat the check could not find, and for ones it put in the
+ * wrong place (move that one first, then mark the ones after it). Each start must come after the
+ * ayah before it.
  */
 function MarkMissing({
   surah,
@@ -1111,6 +1391,9 @@ function MarkMissing({
 }) {
   const [now, setNow] = useState(0)
   const [busy, setBusy] = useState<number | null>(null)
+  const missing = surah.report?.ayahs.missing ?? []
+  // Open by itself when something is missing; otherwise there to correct a misplaced ayah.
+  const [showAll, setShowAll] = useState(false)
   useEffect(() => {
     const el = audio.current
     if (!el) return
@@ -1123,13 +1406,19 @@ function MarkMissing({
     }
   }, [audio])
 
-  const missing = surah.report?.ayahs.missing ?? []
-  const before = (ayah: number) => {
-    const keys = Object.keys(surah.timings ?? {})
-      .map((k) => Number(k.split(':')[1]))
-      .filter((n) => n < ayah)
-    const prev = keys.length ? Math.max(...keys) : null
-    return prev ? { ayah: prev, at: (surah.timings?.[`${surah.surah}:${prev}`]?.[0] ?? 0) / 1000 } : null
+  const total = surah.report?.ayahs.expected ?? 0
+  const startOf = (ayah: number) => {
+    const t = surah.timings?.[`${surah.surah}:${ayah}`]
+    return t ? t[0] / 1000 : null
+  }
+  const marked = new Set(surah.report?.marked ?? [])
+  const rows = showAll ? Array.from({ length: total }, (_, i) => i + 1) : missing
+
+  const playFrom = (at: number) => {
+    const el = audio.current
+    if (!el) return
+    el.currentTime = Math.max(0, at)
+    void el.play().catch(() => {})
   }
 
   const mark = async (ayah: number) => {
@@ -1144,40 +1433,57 @@ function MarkMissing({
   }
 
   return (
-    <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-      <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
-        <MapPin className="h-3.5 w-3.5" /> Mark the missing ayahs yourself
-      </p>
-      <p className="mt-1 text-xs leading-relaxed text-[var(--home-muted)]">
-        Play the recording above and pause where an ayah begins, then tap Mark here. Now at <span className="font-semibold tabular-nums text-[var(--home-heading)]">{clock(now)}</span>.
-      </p>
-      <ul className="mt-2 divide-y divide-[var(--home-card-border)]">
-        {missing.map((ayah) => {
-          const prev = before(ayah)
-          return (
-            <li key={ayah} className="flex flex-wrap items-center gap-2 py-2">
-              <span className="text-sm font-semibold text-[var(--home-heading)]">Ayah {ayah}</span>
-              {prev ? (
-                <button
-                  type="button"
-                  className="text-xs text-[var(--home-sage-deep)] underline-offset-2 hover:underline"
-                  onClick={() => {
-                    const el = audio.current
-                    if (!el) return
-                    el.currentTime = prev.at
-                    void el.play().catch(() => {})
-                  }}
-                >
-                  play from ayah {prev.ayah} ({clock(prev.at)})
-                </button>
-              ) : null}
-              <button type="button" className={cn(primary, 'ml-auto py-1.5 text-xs')} disabled={busy !== null} onClick={() => void mark(ayah)}>
-                {busy === ayah ? 'Saving…' : `Mark here · ${clock(now)}`}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+    <div className={cn('mt-3 rounded-lg border p-3', missing.length ? 'border-amber-500/30 bg-amber-500/5' : 'border-[var(--home-card-border)]')}>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className={cn('flex items-center gap-1.5 text-xs font-semibold', missing.length ? 'text-amber-800 dark:text-amber-200' : 'text-[var(--home-heading)]')}>
+          <MapPin className="h-3.5 w-3.5" /> {missing.length ? 'Mark the missing ayahs yourself' : 'Ayah starts'}
+        </p>
+        <button type="button" className="ml-auto text-xs text-[var(--home-sage-deep)] underline-offset-2 hover:underline" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? (missing.length ? 'Only the missing ones' : 'Hide') : 'Fix where an ayah starts'}
+        </button>
+      </div>
+      {rows.length ? (
+        <>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--home-muted)]">
+            Play the recording above and pause where an ayah begins, then tap Mark here. If an ayah before it is in the wrong place, move that one first.
+            Now at <span className="font-semibold tabular-nums text-[var(--home-heading)]">{preciseClock(now)}</span>.
+          </p>
+          <ul className="mt-2 divide-y divide-[var(--home-card-border)]">
+            {rows.map((ayah) => {
+              const at = startOf(ayah)
+              const gone = at === null
+              let prev: number | null = null
+              for (let a = ayah - 1; a >= 1 && prev === null; a--) prev = startOf(a)
+              return (
+                <li key={ayah} className="flex flex-wrap items-center gap-2 py-2">
+                  <span className={cn('w-16 text-sm font-semibold', gone ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--home-heading)]')}>Ayah {ayah}</span>
+                  {gone ? (
+                    <span className="text-xs text-amber-700 dark:text-amber-300">not found</span>
+                  ) : (
+                    <button type="button" className="text-xs tabular-nums text-[var(--home-sage-deep)] underline-offset-2 hover:underline" onClick={() => playFrom(at)}>
+                      starts {preciseClock(at)}
+                      {marked.has(ayah) ? ' · marked' : ''}
+                    </button>
+                  )}
+                  {gone && prev !== null ? (
+                    <button type="button" className="text-xs text-[var(--home-sage-deep)] underline-offset-2 hover:underline" onClick={() => playFrom(prev)}>
+                      play from {preciseClock(prev)}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={cn(gone ? primary : secondary, 'ml-auto py-1.5 text-xs')}
+                    disabled={busy !== null}
+                    onClick={() => void mark(ayah)}
+                  >
+                    {busy === ayah ? 'Saving…' : `${gone ? 'Mark' : 'Move'} here · ${preciseClock(now)}`}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      ) : null}
     </div>
   )
 }

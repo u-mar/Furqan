@@ -345,6 +345,8 @@ export function createSpaceMixer(ctx: BaseAudioContext, source: AudioNode): Spac
       const apply = () => {
         if (space.seconds <= 0 || space.wet <= 0) {
           wet.gain.value = 0
+          // No room: the convolver is emptied so it stops working out a tail nobody hears.
+          if (live) convolver.buffer = null
           return
         }
         let impulse = impulses.get(space.id)

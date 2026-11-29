@@ -90,7 +90,11 @@ async function markAyat(row: ListenSurah, marks: unknown) {
       const [ayah] = order[i]
       const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`
       return NextResponse.json(
-        { error: `Ayah ${ayah} must start after ayah ${order[i - 1][0]} (${clock(order[i - 1][1])}).` },
+        {
+          error:
+            `Ayah ${ayah} must start after ayah ${order[i - 1][0]} (${clock(order[i - 1][1])}). ` +
+            `If ayah ${order[i - 1][0]} is in the wrong place, move it first (Fix where an ayah starts).`,
+        },
         { status: 400 }
       )
     }

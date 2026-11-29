@@ -334,7 +334,6 @@ export function NatureDock({ onOpen }: { onOpen: () => void }) {
   }, [showing])
 
   if (!showing) return null
-  const Icon = ICONS[sounds[sounds.length - 1]]
 
   return (
     <div className="listen-mini nature-accent fixed inset-x-0 z-40 px-3" style={{ bottom: DOCK_BOTTOM }}>
@@ -348,11 +347,7 @@ export function NatureDock({ onOpen }: { onOpen: () => void }) {
           aria-label={t('Open Nature mode')}
           className="ed-focus flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left"
         >
-          <span className="nature-dock__icon" aria-hidden>
-            <Icon className="h-5 w-5" strokeWidth={1.8} />
-            {playing ? <span className="nature-tile__live" /> : null}
-          </span>
-          <span className="min-w-0 flex-1 pr-1">
+          <span className="min-w-0 flex-1 pl-1.5 pr-1">
             <span className="block truncate text-[0.9375rem] font-semibold text-[var(--home-heading)]">
               {sounds.map(natureName).join(' · ')}
             </span>

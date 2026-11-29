@@ -5,9 +5,11 @@
  * stops whatever was playing, the playing row stays lit as you move between
  * the feed and a profile, and "Play all" simply walks a queue.
  *
- * Recordings are stored dry. The room each was published with is put back by
- * one space mixer, re-tuned per track, which is cheaper than a graph per row
- * and keeps the reverb identical to what the reciter heard when publishing.
+ * Recordings are stored dry. The room each was published with is made into the
+ * file on the phone before it plays (lib/qari-room.ts), so playing is no more
+ * work than any other file and a busy phone has nothing to fall behind on. Where
+ * that cannot be done (a long take, or a phone without an AAC encoder) one space
+ * mixer puts the room back live, re-tuned per track.
  */
 
 import { APP_NAME } from '@/lib/app-brand'
@@ -20,6 +22,7 @@ import {
   type Recitation,
 } from '@/lib/qari'
 import { tr } from '@/lib/i18n-core'
+import { canMakeRoom, makeRoom, markRoomInUse, roomedUrl } from '@/lib/qari-room'
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused'
 
@@ -60,6 +63,10 @@ let playTicket = 0
 let awaiting = false
 /** The recitation the element holds; it can lag `snapshot.current` while one waits for its download. */
 let loadedId: string | null = null
+/** How long a recitation waits for its room to be made before it plays with the live one instead. */
+const ROOM_WAIT_MS = 5000
+/** Whether the element is playing a file with its room already in it. */
+let playingRoomed = false
 
 function emit(patch: Partial<PlayerSnapshot>) {
   snapshot = { ...snapshot, ...patch }
@@ -145,9 +152,14 @@ function pauseAtOnce(): void {
  * element into a suspended context silences it for good. A recitation playing
  * dry is a far smaller failure than one not playing at all.
  */
-async function applySpace(r: Recitation) {
+async function applySpace(r: Recitation, roomed: boolean) {
   const el = audio
   if (!el) return
+  // The room is already in the file: the live one stays out (and is never started for it).
+  if (roomed) {
+    mixer?.setSpace(findSpace('none'))
+    return
+  }
   const space = findSpace(r.space as SpaceId)
   try {
     // A larger buffer than the default, which is sized for games and live music: the room's reverb
@@ -222,14 +234,20 @@ export function playRecitation(
   // way, finish it rather than start the same file again beside it: a second download only splits
   // the connection, and starts from nothing on a server that is slow to answer the first time.
   const downloading = fresh && !getCachedRecitationAudio(r.id) ? downloadingRecitationAudio(r.id) : null
-  if (downloading) {
+  // Its room made into the file first (a moment, once it is downloaded), so it plays as a plain
+  // file; if that is slow, it starts with the live room rather than keep you waiting.
+  const roomWanted = fresh && canMakeRoom(r) && !roomedUrl(r.id)
+  if (downloading || roomWanted) {
     awaiting = true
     el.pause()
-    void downloading.then((blob) => {
+    const enough = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), ROOM_WAIT_MS))
+    void (async () => {
+      const blob = downloading ? await downloading : null
+      if (roomWanted) await Promise.race([makeRoom(r), enough])
       if (ticket !== playTicket) return
       awaiting = false
       start(el, r, true, blob)
-    })
+    })()
     return
   }
   start(el, r, fresh, null)
@@ -238,11 +256,21 @@ export function playRecitation(
 /** Points the element at `r` when `fresh` (a copy on the phone if there is one, else the stream) and plays. */
 function start(el: HTMLAudioElement, r: Recitation, fresh: boolean, downloaded: Blob | null) {
   if (fresh) {
-    // A copy already on the phone starts at once and can be sought anywhere; otherwise stream it.
-    const cached = downloaded && downloaded.size > 0 ? downloaded : getCachedRecitationAudio(r.id)
     if (objectUrl) URL.revokeObjectURL(objectUrl)
-    objectUrl = cached ? URL.createObjectURL(cached) : null
-    el.src = objectUrl ?? r.audioUrl ?? recitationAudioUrl(r.id)
+    objectUrl = null
+    const roomed = roomedUrl(r.id)
+    markRoomInUse(roomed ? r.id : null)
+    playingRoomed = Boolean(roomed)
+    if (roomed) {
+      el.src = roomed
+    } else {
+      // A copy already on the phone starts at once and can be sought anywhere; otherwise stream it.
+      const cached = downloaded && downloaded.size > 0 ? downloaded : getCachedRecitationAudio(r.id)
+      objectUrl = cached ? URL.createObjectURL(cached) : null
+      el.src = objectUrl ?? r.audioUrl ?? recitationAudioUrl(r.id)
+      // Made for the next time it plays.
+      void makeRoom(r)
+    }
     loadedId = r.id
     // A new source can reset the speed to the default; the default is kept in step with it.
     el.playbackRate = rate
@@ -253,7 +281,7 @@ function start(el: HTMLAudioElement, r: Recitation, fresh: boolean, downloaded: 
   void el
     .play()
     .then(() => {
-      void applySpace(r)
+      void applySpace(r, playingRoomed)
       if (!counted.has(r.id)) {
         counted.add(r.id)
         void countPlay(r.id, viewerId)
@@ -370,6 +398,7 @@ export function stopPlayback(): void {
     audio.load()
   }
   loadedId = null
+  markRoomInUse(null)
   fadeMaster(1, 0.01)
   if (objectUrl) URL.revokeObjectURL(objectUrl)
   objectUrl = null

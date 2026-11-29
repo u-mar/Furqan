@@ -13,7 +13,7 @@ import {
   yieldLockScreen,
 } from '@/lib/nature-sounds'
 import { getChapters } from '@/lib/quran'
-import { getReciterById, hasSurah } from '@/lib/reciters'
+import { getReciterById, hasSurah, listenSurahAudioUrl } from '@/lib/reciters'
 import type { Chapter } from '@/types'
 import { tr } from '@/lib/i18n-core'
 
@@ -93,6 +93,11 @@ let stallTimer: number | null = null
 let switching = false
 let wired = false
 let sleepTicker: number | null = null
+/**
+ * True while Android's own player carries the surah (the app left or the phone locked; see
+ * components/NativePlayback.tsx). The element here is held still, and its pausing is not news.
+ */
+let heldByNative = false
 let volumeCanChange: boolean | null = null
 
 function setState(patch: Partial<ListenState>) {
@@ -265,7 +270,7 @@ function element(): HTMLAudioElement {
   el.addEventListener('stalled', watchForStall)
   el.addEventListener('pause', () => {
     clearStallTimer()
-    if (!state.surah || switching || el.ended) return
+    if (!state.surah || switching || el.ended || heldByNative) return
     saveLastListen(true)
     setState({ status: 'paused' })
     reportPlayback('paused')
@@ -675,7 +680,8 @@ function stopSleepTicker() {
 
 function checkSleep(): void {
   const sleep = state.sleep
-  if (!sleep || sleep.endsAt === null) return
+  // Android's player keeps the time while it plays.
+  if (!sleep || sleep.endsAt === null || heldByNative) return
   const over = Date.now() - sleep.endsAt
   if (over < 0) return
   const el = peekListenAudio()
@@ -836,4 +842,112 @@ function reportPosition() {
   } catch {
     // Not offered here.
   }
+}
+
+/* ------------------------------------------------ Android's own player */
+
+export interface NativeSurahPlan {
+  items: { surahId: number; url: string; title: string; artist: string; artwork?: string }[]
+  index: number
+  positionMs: number
+  playing: boolean
+  rate: number
+  volume: number
+  /** On into the next surah at the end, as here while a sleep timer runs. */
+  autoNext: boolean
+}
+
+/**
+ * What Android's player needs to carry on from here: this reciter's surahs in order, which one is
+ * playing and where. Null when it should stay here: nothing playing, or a downloaded copy playing
+ * (Android's player streams, and offline there is nothing to stream).
+ */
+export async function nativeSurahPlan(): Promise<NativeSurahPlan | null> {
+  const { surah, reciterId, status } = state
+  const el = peekListenAudio()
+  if (!surah || !reciterId || !el || (status !== 'playing' && status !== 'loading')) return null
+  const src = el.getAttribute('src') ?? ''
+  if (!src || src.startsWith('blob:')) return null
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return null
+  let chapters: Chapter[]
+  try {
+    chapters = await getChapters()
+  } catch {
+    return null
+  }
+  const reciter = getReciterById(reciterId)
+  const artwork = reciter.photoUrl ? new URL(reciter.photoUrl, window.location.origin).toString() : undefined
+  const items = chapters
+    .filter((c) => hasSurah(reciter, c.id))
+    .map((c) => ({ surahId: c.id, url: listenSurahAudioUrl(reciter, c.id), title: c.englishName, artist: reciter.name, artwork }))
+  const index = items.findIndex((item) => item.surahId === surah.id)
+  if (index < 0) return null
+  return {
+    items,
+    index,
+    positionMs: Math.round((el.currentTime || progress.position) * 1000),
+    playing: true,
+    rate: readRate(),
+    volume: readVolume(),
+    autoNext: Boolean(state.sleep && state.sleep.choice !== 'surah'),
+  }
+}
+
+/** Android's player has started: the element here goes still, with nothing else changing. */
+export function holdForNative(): void {
+  heldByNative = true
+  clearStallTimer()
+  peekListenAudio()?.pause()
+}
+
+/** Marked held before the handover, so the pause that the audio focus moving causes is not news either. */
+export function markHeldByNative(held: boolean): void {
+  heldByNative = held
+}
+
+export interface NativeSurahResult {
+  surahId: number
+  positionMs: number
+  playing: boolean
+  ended: boolean
+}
+
+/** Back from Android's player as the app opens: the surah it got to, where, playing or not. */
+export async function resumeFromNative(result: NativeSurahResult | null, sleepDone: boolean): Promise<void> {
+  heldByNative = false
+  const { reciterId } = state
+  if (sleepDone) endSleep()
+  if (!result || !reciterId) return
+  let chapter = state.surah
+  if (!chapter || chapter.id !== result.surahId) {
+    try {
+      chapter = (await getChapters()).find((c) => c.id === result.surahId) ?? null
+    } catch {
+      chapter = null
+    }
+  }
+  if (!chapter) return
+  const at = result.ended ? 0 : result.positionMs / 1000
+  if (result.playing) {
+    const el = peekListenAudio()
+    // The same surah still loaded here: on from the new place, with nothing to load again.
+    if (el && state.surah?.id === chapter.id && el.getAttribute('src')) {
+      el.currentTime = at
+      setProgress({ position: at, duration: progress.duration })
+      resume()
+      return
+    }
+    void playSurah(chapter, reciterId, at)
+    return
+  }
+  // Paused there (or the sleep timer stopped it): shown paused at that place, loaded when played.
+  const el = peekListenAudio()
+  const same = state.surah?.id === chapter.id
+  if (el && !same) unload(el)
+  else if (el && el.getAttribute('src')) el.currentTime = at
+  if (!same) describe(chapter, reciterId)
+  setState({ surah: chapter, status: 'paused', error: null })
+  setProgress({ position: at, duration: same ? progress.duration : 0 })
+  saveLastListen(true)
+  reportPlayback('paused')
 }

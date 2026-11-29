@@ -593,3 +593,40 @@ function releaseLockScreen() {
     }
   }
 }
+
+/* ------------------------------------------------ Android's own player */
+
+/**
+ * What Android's player needs to play the mix on with the app left: the loops, how loud, and the
+ * baked fade it overlaps them by. Null when nothing plays, or offline (it streams them).
+ */
+export function nativeNaturePlan(): { urls: string[]; volume: number; fadeMs: number; playing: boolean; title: string; text: string } | null {
+  load()
+  if (!state.live || !state.sounds.length || !state.playing) return null
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return null
+  return {
+    urls: state.sounds.map(soundUrl),
+    volume: level(),
+    fadeMs: FADE_S * 1000,
+    playing: state.playing,
+    title: state.sounds.map(natureName).join(' · '),
+    text: tr('Nature mode'),
+  }
+}
+
+/** Android's player has them: the loops here go still, with nothing else changing. */
+export function holdNatureForNative(): void {
+  loops.forEach((loop) => loop.els.forEach((el) => el.pause()))
+}
+
+/** Back as the app opens: playing on here, or paused if they were paused there (or the sleep timer ended them). */
+export function resumeNatureFromNative(playing: boolean): void {
+  if (!state.sounds.length) return
+  if (playing) {
+    state.sounds.forEach(playLoop)
+    if (!state.playing) setState({ playing: true, live: true })
+    return
+  }
+  state.sounds.forEach(pauseLoop)
+  if (state.playing) setState({ playing: false })
+}
