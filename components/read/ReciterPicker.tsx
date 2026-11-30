@@ -86,19 +86,19 @@ function ReciterPage({ reciterId, onClose }: { reciterId: string; onClose: () =>
 
   // On the page itself, not inside the dock, so nothing around the dock can clip or shift it.
   return createPortal(
-    <div className="qari-sheet fixed inset-0 z-[80] flex flex-col bg-[var(--app-bg)] text-[var(--app-text)]" role="dialog" aria-modal="true" aria-label={t('Choose reciter')}>
+    <div className="read-reciter-picker qari-sheet fixed inset-0 z-[80] flex flex-col bg-[var(--app-bg)] text-[var(--app-text)]" role="dialog" aria-modal="true" aria-label={t('Choose reciter')}>
       <div className="shrink-0">
-        <div className="mx-auto w-full max-w-lg px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))]">
+        <div className="mx-auto w-full max-w-lg px-4 pb-1.5 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <header className="flex items-center gap-3">
             <button type="button" onClick={onClose} className="home-round ed-focus" aria-label={t('Close')}>
               <X className="h-[18px] w-[18px]" strokeWidth={1.9} />
             </button>
-            <h2 className="home-serif min-w-0 flex-1 truncate text-[1.625rem] font-semibold leading-tight tracking-[-0.02em] text-[var(--home-heading)]">
+            <h2 className="home-serif min-w-0 flex-1 truncate text-[1.3125rem] font-semibold leading-tight tracking-[-0.02em] text-[var(--home-heading)]">
               {t('Choose reciter')}
             </h2>
           </header>
-          <label className="home-card mt-4 flex h-12 items-center gap-2.5 rounded-[14px] px-3.5 focus-within:ring-2 focus-within:ring-[var(--home-sage)]">
-            <Search className="h-[17px] w-[17px] shrink-0 text-[var(--home-muted)]" strokeWidth={2} />
+          <label className="home-card mt-3 flex h-10 items-center gap-2.5 rounded-[14px] px-3.5 focus-within:ring-2 focus-within:ring-[var(--home-sage)]">
+            <Search className="h-[15px] w-[15px] shrink-0 text-[var(--home-muted)]" strokeWidth={2} />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -106,7 +106,7 @@ function ReciterPage({ reciterId, onClose }: { reciterId: string; onClose: () =>
               enterKeyHint="search"
               placeholder={t('Search reciter or narration')}
               aria-label={t('Search reciters')}
-              className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-[var(--home-heading)] outline-none placeholder:text-[var(--home-muted)]"
+              className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-[var(--home-heading)] outline-none placeholder:text-[var(--home-muted)] !text-[0.875rem]"
             />
             {query ? (
               <button
@@ -137,19 +137,19 @@ function ReciterPage({ reciterId, onClose }: { reciterId: string; onClose: () =>
                       aria-selected={on}
                       onClick={() => choose(r.id)}
                       className={cn(
-                        'ed-focus flex min-h-[56px] w-full items-center gap-3 py-2 pl-4 pr-4 text-left transition-colors',
+                        'ed-focus flex min-h-[46px] w-full items-center gap-3 py-1.5 pl-3.5 pr-3.5 text-left transition-colors',
                         on && 'bg-[color-mix(in_srgb,var(--home-sage)_8%,transparent)]'
                       )}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[0.9375rem] font-semibold text-[var(--home-heading)]">{r.name}</span>
-                        <span className="mt-px block truncate text-[0.78125rem] text-[var(--home-muted)]">
+                        <span className="block truncate text-[0.875rem] font-semibold text-[var(--home-heading)]">{r.name}</span>
+                        <span className="block truncate text-[0.71875rem] text-[var(--home-muted)]">
                           {r.local
                             ? `${t('Local reciter')} · ${(r.surahs?.length ?? 0) === 1 ? t('1 surah') : t('{count} surahs', { count: r.surahs?.length ?? 0 })}`
                             : `${getQiraat(r.qiraat).short} · ${r.style}`}
                         </span>
                       </span>
-                      {on ? <Check className="h-[18px] w-[18px] shrink-0 text-[var(--home-sage-deep)]" strokeWidth={2.6} /> : null}
+                      {on ? <Check className="h-4 w-4 shrink-0 text-[var(--home-sage-deep)]" strokeWidth={2.6} /> : null}
                     </button>
                   </li>
                 )

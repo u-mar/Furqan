@@ -3712,6 +3712,16 @@ html.dark .nature-sheet {
   box-shadow: 0 -1px 0 0 rgba(255, 255, 255, 0.08), var(--home-lift);
 }
 
+/* Read's reciter choice: black at night, whatever the page's colour. */
+html.dark .read-reciter-picker {
+  background: #000;
+}
+html.dark .read-reciter-picker .home-card {
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
 /* Sleep mode's sheet: what it is doing now, then when to stop as large buttons. */
 .sleep-status {
   display: flex;
@@ -5167,7 +5177,8 @@ html.dark .pt-qibla__dial {
 /* Home, in the middle: a small round button sitting low in the dip, with no name under it. */
 .bottom-nav__home-circle {
   position: absolute;
-  top: -0.1875rem;
+  /* Set down into the deeper dip, clear of the player above it. */
+  top: 0.1875rem;
   left: 50%;
   display: flex;
   align-items: center;

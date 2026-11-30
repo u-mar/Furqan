@@ -210,13 +210,11 @@ function AyahStage({
   const parts = useMemo(() => ayahParts(ayah?.pauseAfter ?? []), [ayah])
   const lastPartRef = useRef(0)
   let partIndex = lastPartRef.current
-  // The word being said, when this recitation knows when each word starts.
-  let saying: number | null = null
+  // The phrase holding the word being said (word times, where the recitation has them, only move
+  // the phrase on; the words themselves are not lit one by one).
   if (ayah && entry && ayah.verseKey === key) {
     const endsAt = timeline[entryIndex + 1]?.atSeconds ?? recitation.durationSec
-    const word = wordAt(entry, endsAt, position, ayah.words.length)
-    partIndex = partFor(parts, word)
-    if (entry.words?.length) saying = position >= entry.words[0] ? word : -1
+    partIndex = partFor(parts, wordAt(entry, endsAt, position, ayah.words.length))
   }
   partIndex = Math.min(partIndex, parts.length - 1)
   lastPartRef.current = partIndex
@@ -243,11 +241,6 @@ function AyahStage({
   const shownWords = ayah
     ? [...ayah.words.slice(part.start, part.end + 1), ...(partIndex === parts.length - 1 && ayah.endMark ? [ayah.endMark] : [])]
     : []
-  // Words of this phrase already reached; the ornament lights with the ayah's last word.
-  const lit =
-    saying === null
-      ? null
-      : Math.max(0, Math.min(shownWords.length, saying - part.start + 1 + (ayah && saying >= ayah.words.length - 1 ? 1 : 0)))
 
   return (
     <div
@@ -258,7 +251,7 @@ function AyahStage({
     >
       {ayah ? (
         <div key={`${ayah.verseKey}-${partIndex}`} className="qari-phrase-in flex w-full flex-col items-center px-1">
-          {mode !== 'translation' ? <AyahLine words={shownWords} fontFamily={ayah.fontFamily} lit={lit} /> : null}
+          {mode !== 'translation' ? <AyahLine words={shownWords} fontFamily={ayah.fontFamily} lit={null} /> : null}
           {translation && mode !== 'ayah' ? (
             <p
               dir={ayah.translationRtl ? 'rtl' : 'ltr'}

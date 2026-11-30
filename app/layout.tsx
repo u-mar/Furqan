@@ -1,3 +1,4 @@
+import QariWarmup from '@/components/qari/QariWarmup'
 import type { Metadata, Viewport } from 'next'
 import { Amiri, Cormorant_Garamond, Fraunces, Plus_Jakarta_Sans } from 'next/font/google'
 import AppShell from '@/components/AppShell'
@@ -125,6 +126,7 @@ export default function RootLayout({
           <NativeShare />
           <NativeNotifications />
           <NativePlayback />
+          <QariWarmup />
           <NativeBack />
           <AccountPromptHost />
           <ToastHost />

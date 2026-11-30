@@ -19,7 +19,6 @@ import {
   Lightbulb,
   ShieldCheck,
   Star,
-  Trash,
   UserRound,
   UserX,
   type LucideIcon,
@@ -53,7 +52,7 @@ import {
   downloadOfflineTranslations,
 } from '@/lib/offline-translations'
 import { addFeedbackMessage } from '@/lib/admin'
-import { resolveSettingsReturnHref } from '@/lib/settings-return'
+import { resolveSettingsReturnHref, setSettingsReturnTo } from '@/lib/settings-return'
 import { tr, APP_LANGUAGES, isRtl, useLanguage, useT, type AppLanguage } from '@/lib/i18n'
 
 type SheetName = 'mushaf' | 'reading-mode' | 'translation' | 'feedback' | 'language'
@@ -414,20 +413,38 @@ export default function SettingsPage() {
         {/* Account actions */}
         {user ? (
           <div className="set-card mt-[22px]">
+            {/* Its own page; Settings keeps where it was opened from for when they come back. */}
+            <Link href="/settings/account" className="set-row" onClick={() => setSettingsReturnTo(returnHref)}>
+              <RowIcon icon={UserRound} tone="neutral" />
+              <span className="set-row__label">{t('Account')}</span>
+              <RowChevron />
+            </Link>
+            <Divider />
             <button type="button" className="set-row" onClick={() => setBlockedOpen(true)}>
               <RowIcon icon={UserX} tone="neutral" />
               <span className="set-row__label">{t('Blocked accounts')}</span>
               <RowChevron />
             </button>
-            <Divider />
-            <button type="button" className="set-row" onClick={handleLogout}>
-              <RowIcon icon={LogOut} tone="neutral" />
-              <span className="set-row__label">{t('Sign out')}</span>
+          </div>
+        ) : null}
+
+        {/* Signing out and deleting: a plain full-width button, and the delete a quiet line beneath it. */}
+        {user ? (
+          <div className="mt-[22px] flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="fx-press ed-focus flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[color-mix(in_srgb,var(--home-heading)_8%,transparent)] text-[0.9375rem] font-semibold text-[var(--home-heading)]"
+            >
+              <LogOut className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden />
+              {t('Sign out')}
             </button>
-            <Divider />
-            <button type="button" className="set-row set-row--danger" onClick={() => setDeleteOpen(true)}>
-              <RowIcon icon={Trash} tone="danger" />
-              <span className="set-row__label">{t('Delete account')}</span>
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(true)}
+              className="ed-focus rounded-md px-2 py-1 text-[0.8125rem] font-medium text-[var(--home-muted)] underline-offset-2 hover:underline"
+            >
+              {t('Delete account')}
             </button>
           </div>
         ) : null}

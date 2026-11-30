@@ -234,6 +234,8 @@ interface Caption {
 
 /** How faint a word is before the reciter reaches it, as in the swipe view. */
 const UNSAID_ALPHA = 0.38
+/** Lighting each word as it is said: off, as in the swipe view. */
+const WORD_BY_WORD = false
 
 interface Scene {
   /** A still background, drawn larger than the frame so it can drift. null for plain black or a clip. */
@@ -893,7 +895,8 @@ function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene, i: number, clipF
     const top = Math.round(CAPTION_CENTER_Y - art.lit.height / 2)
     // Each new phrase fades in, as in the swipe view.
     ctx.globalAlpha = Math.max(0, Math.min(1, (t - caption.atSeconds) / 0.35))
-    if (caption.wordStarts) {
+    // The whole phrase at once: words are not lit one by one (the phrase itself changes on time).
+    if (caption.wordStarts && WORD_BY_WORD) {
       // The words not yet said faint, the rest (and the translation) lit.
       const said = caption.wordStarts.filter((start) => start <= t).length
       ctx.drawImage(art.unsaid, 0, top)

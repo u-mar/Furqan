@@ -1,6 +1,7 @@
 import { createHmac } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { ownsUsername } from '@/lib/qari-owner'
+import { isAdminRequestAuthenticated } from '@/lib/admin-auth-server'
 
 export const runtime = 'nodejs'
 
@@ -24,7 +25,8 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { username?: unknown; userId?: unknown } | null
   const username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : ''
   const userId = typeof body?.userId === 'string' ? body.userId.trim() : ''
-  if (!(await ownsUsername(username, userId))) {
+  // The admin may too, for a Qari post made for a local qari (Admin → Listen qaris).
+  if (!(await ownsUsername(username, userId)) && !(await isAdminRequestAuthenticated(request))) {
     return NextResponse.json({ error: 'Sign in to publish a recitation.' }, { status: 401 })
   }
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertTriangle, BadgeCheck, Check, ChevronLeft, Loader2, MapPin, Pause, Play, Plus, RotateCcw, Scissors, Trash2, Upload, X } from 'lucide-react'
 import AvatarCropper from '@/components/qari/AvatarCropper'
+import AdminQariVideoMaker from '@/components/admin/AdminQariVideoMaker'
 import { cn } from '@/lib/cn'
 import type { AdminListenReciter, AdminListenSurah } from '@/lib/listen-qaris-server'
 import { countryName, LISTEN_COUNTRIES, reportFlags, type ListenSurahReport } from '@/lib/listen-qaris'
@@ -1086,6 +1087,8 @@ function QariDetail({
           </>
         ) : null}
       </section>
+
+      <AdminQariVideoMaker reciter={reciter} chapters={chapters} onError={onError} />
 
       <section className={card}>
         <h2 className="mb-3 text-sm font-semibold text-[var(--home-heading)]">Surahs · {reciter.surahs.length}</h2>

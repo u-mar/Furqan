@@ -216,7 +216,7 @@ const VERSE_KEY_ONLY_RE = /^\d{1,3}:\d{1,3}$/
 const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp']
 
 /** An ayah card from the Read screen's share page, posted as a picture. */
-async function postAyahCard(form: FormData): Promise<NextResponse> {
+async function postAyahCard(form: FormData, request: NextRequest): Promise<NextResponse> {
   const file = form.get('image')
   if (!(file instanceof File) || file.size === 0) {
     return NextResponse.json({ error: 'No picture was attached.' }, { status: 400 })
@@ -233,6 +233,10 @@ async function postAyahCard(form: FormData): Promise<NextResponse> {
   const userName = clean(form.get('userName'), 60)
   const userUsername = clean(form.get('userUsername'), 40)
   if (!userId || !userUsername) {
+    return NextResponse.json({ error: 'Sign in to post.' }, { status: 401 })
+  }
+  // Only on your own profile (the id must be the one this username's account answers to), or by the admin.
+  if (!(await ownsUsername(userUsername.toLowerCase(), userId)) && !(await isAdminRequestAuthenticated(request))) {
     return NextResponse.json({ error: 'Sign in to post.' }, { status: 401 })
   }
 
@@ -269,7 +273,7 @@ async function postAyahCard(form: FormData): Promise<NextResponse> {
 export async function POST(request: NextRequest) {
   try {
     const form = await request.formData()
-    if (clean(form.get('kind'), 10) === 'ayah') return await postAyahCard(form)
+    if (clean(form.get('kind'), 10) === 'ayah') return await postAyahCard(form, request)
     const attached = form.get('audio')
     const file = attached instanceof File ? attached : null
     // A longer recording arrives in pieces beforehand (app/api/qari/audio-piece); this says which.
@@ -296,6 +300,10 @@ export async function POST(request: NextRequest) {
     const userName = clean(form.get('userName'), 60)
     const userUsername = clean(form.get('userUsername'), 40)
     if (!userId || !userUsername) {
+      return NextResponse.json({ error: 'Sign in to publish a recitation.' }, { status: 401 })
+    }
+    // Only on your own profile (the id must be the one this username's account answers to), or by the admin.
+    if (!(await ownsUsername(userUsername.toLowerCase(), userId)) && !(await isAdminRequestAuthenticated(request))) {
       return NextResponse.json({ error: 'Sign in to publish a recitation.' }, { status: 401 })
     }
 
