@@ -13,8 +13,18 @@ export async function likedIdsFor(viewerId: string | null | undefined, ids: stri
   return new Set(likes.map((l) => l.recitationId))
 }
 
+/** Which of these reciters are verified, for the mark on their picture in the feed. */
+export async function verifiedUsernamesFor(usernames: string[]): Promise<Set<string>> {
+  const unique = [...new Set(usernames)]
+  if (!unique.length) return new Set()
+  const users = await prisma.user
+    .findMany({ where: { username: { in: unique }, verified: true }, select: { username: true } })
+    .catch(() => [])
+  return new Set(users.map((u) => u.username))
+}
+
 /** The shape the app reads — no author ids, no storage handles. */
-export function toClientRecitation(r: RecitationRecord, liked: boolean) {
+export function toClientRecitation(r: RecitationRecord, liked: boolean, verified = false) {
   return {
     id: r.id,
     kind: r.kind === 'ayah' ? ('ayah' as const) : ('recitation' as const),
@@ -41,5 +51,7 @@ export function toClientRecitation(r: RecitationRecord, liked: boolean) {
     playCount: r.playCount,
     createdAt: r.createdAt.toISOString(),
     liked,
+    /** Its reciter is verified: the mark on their picture. */
+    verified,
   }
 }

@@ -54,7 +54,8 @@ const bottomItems: { id: BottomNav; label: string; Icon: typeof List }[] = [
   { id: 'bookmarks', label: 'Bookmarks', Icon: Bookmark },
 ]
 
-const card = 'home-card ed-focus fx-press flex min-h-[4rem] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left'
+// Compact, and black at night (app/globals.css, .contents-card).
+const card = 'home-card contents-card ed-focus fx-press flex min-h-[3.25rem] w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left'
 
 export default function ContentsDrawer({ open, chapters, currentSurahId, onClose, onSelectSurah, onGoToPage, onBeforePlay }: ContentsDrawerProps) {
   const t = useT()
@@ -294,7 +295,7 @@ export default function ContentsDrawer({ open, chapters, currentSurahId, onClose
           <div className="mx-auto w-full max-w-lg px-4 pb-6 pt-4">
             {bottomNav === 'chapters' && tab === 'surah' ? (
               surahs.length ? (
-                <ul className="space-y-2">
+                <ul className="space-y-1.5">
                   {surahs.map((chapter) => {
                     const active = chapter.id === currentSurahId
                     const m = metaById.get(chapter.id)
@@ -312,17 +313,17 @@ export default function ContentsDrawer({ open, chapters, currentSurahId, onClose
                           // The card's own shadow would hide a ring: the outline of the surah being read is its shadow.
                           style={active ? { boxShadow: 'inset 0 0 0 1.5px var(--mushaf-read-accent)' } : undefined}
                         >
-                          <span className="w-8 shrink-0 text-[1rem] font-semibold tabular-nums text-[var(--mushaf-read-accent)]">
+                          <span className="w-7 shrink-0 text-[0.875rem] font-semibold tabular-nums text-[var(--mushaf-read-accent)]">
                             {String(chapter.id).padStart(2, '0')}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[0.96875rem] font-semibold text-[var(--home-heading)]">{chapter.englishName}</span>
-                            <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--home-muted)]">
+                            <span className="block truncate text-[0.875rem] font-semibold text-[var(--home-heading)]">{chapter.englishName}</span>
+                            <span className="block truncate text-[0.75rem] text-[var(--home-muted)]">
                               {t(revelationLabel(chapter.id))} · {chapter.versesCount} {t('ayahs')}
                             </span>
                           </span>
                           {m?.name_arabic ? (
-                            <span className="arabic-text shrink-0 text-[1.25rem] leading-none text-[var(--home-heading)]" dir="rtl" lang="ar">
+                            <span className="arabic-text flex h-7 shrink-0 items-center text-[1.0625rem] leading-none text-[var(--home-heading)]" dir="rtl" lang="ar">
                               {m.name_arabic}
                             </span>
                           ) : null}
@@ -343,19 +344,19 @@ export default function ContentsDrawer({ open, chapters, currentSurahId, onClose
                     <h3 className="home-label mx-1 mb-2.5 mt-3">
                       {t('Juz')} {juz}
                     </h3>
-                    <ul className="space-y-2">
+                    <ul className="space-y-1.5">
                       {items.map((m) => (
                         <li key={m.id}>
                           <button type="button" onClick={() => go(m.page, m.verseKey)} className={card}>
-                            <span className="w-8 shrink-0 text-center text-[1.0625rem] font-semibold text-[var(--mushaf-read-accent)]" aria-hidden>
+                            <span className="w-7 shrink-0 text-center text-[0.9375rem] font-semibold text-[var(--mushaf-read-accent)]" aria-hidden>
                               {QUARTER_MARKS[(m.indexInJuz - 1) % 4]}
                             </span>
                             <span className="min-w-0 flex-1">
                               <QuarterAyahPreview
                                 verseKey={m.verseKey}
-                                className="flex h-[1.75em] flex-wrap justify-start gap-y-[3em] overflow-hidden text-[1.125rem] leading-snug text-[var(--home-heading)]"
+                                className="flex h-[1.75em] flex-wrap justify-start gap-y-[3em] overflow-hidden text-[1rem] leading-snug text-[var(--home-heading)]"
                               />
-                              <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--home-muted)]">
+                              <span className="block truncate text-[0.75rem] text-[var(--home-muted)]">
                                 {t('Hizb')} {(juz - 1) * 2 + Math.ceil(m.indexInJuz / 4)} · {m.surahName} {m.ayah} · {t('Page')} {m.page}
                               </span>
                             </span>
@@ -372,25 +373,25 @@ export default function ContentsDrawer({ open, chapters, currentSurahId, onClose
 
             {bottomNav === 'chapters' && tab === 'juz' ? (
               juzList.length ? (
-                <ul className="space-y-2">
+                <ul className="space-y-1.5">
                   {juzList.map((j) => (
                     <li key={j.juz}>
                       <button type="button" onClick={() => go(j.page, j.first?.verseKey)} className={card}>
-                        <span className="w-8 shrink-0 text-[1rem] font-semibold tabular-nums text-[var(--mushaf-read-accent)]">
+                        <span className="w-7 shrink-0 text-[0.875rem] font-semibold tabular-nums text-[var(--mushaf-read-accent)]">
                           {String(j.juz).padStart(2, '0')}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[0.96875rem] font-semibold text-[var(--home-heading)]">
+                          <span className="block text-[0.875rem] font-semibold text-[var(--home-heading)]">
                             {t('Juz')} {j.juz}
                           </span>
-                          <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--home-muted)]">
+                          <span className="block truncate text-[0.75rem] text-[var(--home-muted)]">
                             {j.first ? `${j.first.surahName} ${j.first.ayah}` : `${t('Page')} ${j.page}`}
                           </span>
                         </span>
                         {j.first ? (
                           <QuarterAyahPreview
                             verseKey={j.first.verseKey}
-                            className="flex h-[1.75em] max-w-[42%] shrink-0 flex-wrap justify-end gap-y-[3em] overflow-hidden text-[1.0625rem] leading-snug text-[var(--home-heading)]"
+                            className="flex h-[1.75em] max-w-[42%] shrink-0 flex-wrap justify-end gap-y-[3em] overflow-hidden text-[0.9375rem] leading-snug text-[var(--home-heading)]"
                           />
                         ) : null}
                       </button>
@@ -438,7 +439,7 @@ export default function ContentsDrawer({ open, chapters, currentSurahId, onClose
               bookmarks.length === 0 ? (
                 <p className="px-4 py-12 text-center text-sm text-[var(--home-muted)]">{t('No bookmarks yet. Double-tap an ayah, then tap Bookmark.')}</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-1.5">
                   {bookmarks.map((bookmark) => (
                     <li key={bookmark.verseKey}>
                       <button type="button" onClick={() => go(bookmark.page, bookmark.verseKey, { highlight: true })} className={cn(card, 'items-start')}>

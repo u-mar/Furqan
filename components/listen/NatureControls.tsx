@@ -377,25 +377,8 @@ export function NatureDock({ onOpen }: { onOpen: () => void }) {
 
   return (
     <div className="listen-mini nature-accent fixed inset-x-0 z-40 px-3" style={{ bottom: DOCK_BOTTOM }}>
-      <div className="listen-float mx-auto flex max-w-lg items-center gap-1.5 rounded-[20px] py-2 pl-2.5 pr-2">
-        <button
-          type="button"
-          onClick={() => {
-            tapFeedback()
-            onOpen()
-          }}
-          aria-label={t('Open Nature mode')}
-          className="ed-focus flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left"
-        >
-          <span className="min-w-0 flex-1 pl-1.5 pr-1">
-            <span className="block truncate text-[0.9375rem] font-semibold text-[var(--home-heading)]">
-              {sounds.map(natureName).join(' · ')}
-            </span>
-            <span className="block truncate text-[0.78125rem] tabular-nums text-[var(--home-muted)]">
-              {sleep ? <SleepLeft prefix={t('Stops in ')} fallback={t('Stops at the end of this surah')} /> : t('Nature mode')}
-            </span>
-          </span>
-        </button>
+      <div className="listen-float mx-auto flex max-w-lg items-center gap-2.5 rounded-[20px] py-2 pl-2 pr-3">
+        {/* Play and pause on the left, where a player's picture would be. */}
         <button
           type="button"
           onClick={() => {
@@ -415,12 +398,19 @@ export function NatureDock({ onOpen }: { onOpen: () => void }) {
           type="button"
           onClick={() => {
             tapFeedback()
-            stopNature()
+            onOpen()
           }}
-          aria-label={t('Stop nature sounds')}
-          className="ed-focus fx-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--home-muted)]"
+          aria-label={t('Open Nature mode')}
+          className="ed-focus flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left"
         >
-          <X className="h-[19px] w-[19px]" strokeWidth={2} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.9375rem] font-semibold text-[var(--home-heading)]">
+              {sounds.map(natureName).join(' · ')}
+            </span>
+            <span className="block truncate text-[0.78125rem] tabular-nums text-[var(--home-muted)]">
+              {sleep ? <SleepLeft prefix={t('Stops in ')} fallback={t('Stops at the end of this surah')} /> : t('Nature mode')}
+            </span>
+          </span>
         </button>
       </div>
     </div>

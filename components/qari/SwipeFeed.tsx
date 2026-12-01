@@ -5,6 +5,7 @@ import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { ChevronUp, FastForward, Headphones, Loader2, Lock, MoreHorizontal, Play, Plus, RotateCw } from 'lucide-react'
 import LikeButton from '@/components/qari/LikeButton'
 import QariAvatar from '@/components/qari/QariAvatar'
+import VerifiedBadge from '@/components/qari/VerifiedBadge'
 import ReportReasonSheet from '@/components/qari/ReportReasonSheet'
 import EditTitleSheet from '@/components/qari/EditTitleSheet'
 import { useStartRecording } from '@/components/qari/QariRecordFab'
@@ -798,6 +799,13 @@ const Slide = memo(function Slide({
               >
                 <QariAvatar username={recitation.userUsername} name={recitation.userName} size={42} />
               </Link>
+              {/* A verified reciter's mark on their picture, once you follow them (until then the follow
+                  button is there instead), and on your own. */}
+              {recitation.verified && (isOwner || following === true) ? (
+                <span className="pointer-events-none absolute -bottom-1 -right-1.5 flex rounded-full bg-black/35 p-[1.5px]" aria-hidden>
+                  <VerifiedBadge className="h-[17px] w-[17px]" />
+                </span>
+              ) : null}
               {showFollow ? (
                 <button
                   type="button"

@@ -85,8 +85,8 @@ function preciseClock(seconds: number): string {
 const WAVE_SPAN = 2.5
 /** Peaks per second in it: one every 5 ms. */
 const WAVE_RATE = 200
-/** Longer recordings are not drawn: decoding them all at once takes too much memory. */
-const WAVE_MAX_SECONDS = 30 * 60
+/** Longer recordings are not drawn: decoding them all at once takes too much memory (two hours is about 230 MB). */
+const WAVE_MAX_SECONDS = 2 * 60 * 60
 
 /** The loudest sample in every 5 ms of the recording, for drawing it. */
 async function wavePeaks(src: string): Promise<Float32Array | null> {
@@ -1386,6 +1386,112 @@ function parseClock(text: string): number | null {
   return parts.reduce((total, part) => total * 60 + Number(part), 0)
 }
 
+/** The least an ayah may last, as the server also requires. */
+const MIN_GAP = 0.5
+/** Seconds shown either side of an ayah on its slider. */
+const RANGE_PAD = 8
+
+/**
+ * One ayah on a slider of its own: the stretch around it, with a handle where it starts (white) and
+ * one where it ends (green). Its end is where the next ayah starts, so moving it moves that one; the
+ * last ayah's end is the end of the recording and does not move. The stretch shown is set from the
+ * saved times, so it stays put while a handle is dragged and the handles never jump.
+ */
+function AyahRange({
+  ayah,
+  savedFrom,
+  savedTo,
+  from,
+  to,
+  floor,
+  ceiling,
+  length,
+  endMovable,
+  nextMissing = false,
+  now,
+  onFrom,
+  onTo,
+  onPlay,
+}: {
+  ayah: number
+  savedFrom: number
+  savedTo: number
+  from: number
+  to: number
+  floor: number
+  ceiling: number
+  length: number
+  endMovable: boolean
+  /** The next ayah was not found: this one likely holds both, and its end handle places the next. */
+  nextMissing?: boolean
+  now: number
+  onFrom: (seconds: number) => void
+  onTo: (seconds: number) => void
+  onPlay: () => void
+}) {
+  const lo = Math.max(0, Math.min(savedFrom, from) - RANGE_PAD)
+  const hi = Math.min(length, Math.max(savedTo, to) + RANGE_PAD)
+  const span = Math.max(0.01, hi - lo)
+  const at = (t: number) => ((Math.min(hi, Math.max(lo, t)) - lo) / span) * 100
+  const playing = now >= from && now <= to
+  return (
+    <div className="w-full">
+      <div className="relative h-9">
+        <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-[var(--app-surface)]" />
+        <div
+          className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-[var(--home-sage-deep)]/70"
+          style={{ left: `${at(from)}%`, width: `${Math.max(0, at(to) - at(from))}%` }}
+        />
+        {now >= lo && now <= hi ? (
+          <div className="pointer-events-none absolute bottom-1 top-1 w-0.5 bg-red-500" style={{ left: `${at(now)}%` }} />
+        ) : null}
+        <input
+          type="range"
+          className="ayah-range"
+          min={lo}
+          max={hi}
+          step={0.01}
+          value={from}
+          aria-label={`Ayah ${ayah} starts`}
+          onChange={(e) => onFrom(Math.max(floor, Math.min(Number(e.target.value), to - MIN_GAP)))}
+        />
+        {endMovable ? (
+          <input
+            type="range"
+            className="ayah-range ayah-range--end"
+            min={lo}
+            max={hi}
+            step={0.01}
+            value={to}
+            aria-label={`Ayah ${ayah} ends`}
+            onChange={(e) => onTo(Math.min(ceiling, Math.max(Number(e.target.value), from + MIN_GAP)))}
+          />
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-[var(--home-muted)]">
+        <span>
+          Starts <span className="font-semibold text-[var(--home-heading)]">{preciseClock(from)}</span>
+        </span>
+        <span>
+          Ends <span className="font-semibold text-[var(--home-heading)]">{preciseClock(to)}</span>
+          {endMovable ? ` (ayah ${ayah + 1} starts)` : ''}
+        </span>
+        {nextMissing ? (
+          <span className="text-amber-700 dark:text-amber-300">Ayah {ayah + 1} not found: drag the green handle to where it starts.</span>
+        ) : null}
+        <span>{(to - from).toFixed(2)} s</span>
+        <button
+          type="button"
+          className={cn(secondary, 'ml-auto px-2.5 py-1 text-[11px]', playing && 'border-[var(--home-sage-deep)] text-[var(--home-sage-deep)]')}
+          onClick={onPlay}
+        >
+          <Play className="h-3 w-3" /> Play this ayah
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /**
  * Where each ayah starts in the recording, and setting any of them by hand: type the time (to the
  * millisecond), or play the recording above, pause where the ayah begins and take that time. Several
@@ -1406,14 +1512,23 @@ function MarkMissing({
   const [now, setNow] = useState(0)
   const [saving, setSaving] = useState(false)
   const missing = surah.report?.ayahs.missing ?? []
-  const [showAll, setShowAll] = useState(false)
+  // Every ayah, each with its own slider, unless only the missing ones are asked for.
+  const [showAll, setShowAll] = useState(true)
+  /** Where "Play this ayah" stops. */
+  const stopAt = useRef<number | null>(null)
   const [find, setFind] = useState('')
   /** Edited, not yet saved: ayah → the time as typed. */
   const [draft, setDraft] = useState<Record<number, string>>({})
   useEffect(() => {
     const el = audio.current
     if (!el) return
-    const tick = () => setNow(el.currentTime)
+    const tick = () => {
+      setNow(el.currentTime)
+      if (stopAt.current !== null && el.currentTime >= stopAt.current && !el.paused) {
+        stopAt.current = null
+        el.pause()
+      }
+    }
     el.addEventListener('timeupdate', tick)
     el.addEventListener('seeked', tick)
     el.addEventListener('pause', tick)
@@ -1429,6 +1544,26 @@ function MarkMissing({
     const t = surah.timings?.[`${surah.surah}:${ayah}`]
     return t ? t[0] / 1000 : null
   }
+  const savedEnd = (ayah: number) => {
+    const t = surah.timings?.[`${surah.surah}:${ayah}`]
+    return t ? t[1] / 1000 : null
+  }
+  /** Where an ayah starts now: as edited, or as saved. */
+  const liveStart = (ayah: number): number | null => {
+    const text = draft[ayah]
+    const typed = text === undefined ? null : parseClock(text)
+    return typed ?? startOf(ayah)
+  }
+  /** Where it ends: where the next one starts (the last runs to the end of the recording). */
+  const liveEnd = (ayah: number): number | null => (ayah < total ? (liveStart(ayah + 1) ?? savedEnd(ayah)) : savedEnd(ayah))
+  const recordingEnd = Math.max(0, ...Object.values(surah.timings ?? {}).map(([, to]) => to / 1000))
+  const setTime = (ayah: number, seconds: number) => setDraft((d) => ({ ...d, [ayah]: preciseClock(seconds) }))
+  const playAyah = (ayah: number) => {
+    const from = liveStart(ayah)
+    if (from === null) return
+    stopAt.current = liveEnd(ayah)
+    playFrom(from)
+  }
   const marked = new Set(surah.report?.marked ?? [])
   const wanted = Number(find)
   const rows =
@@ -1438,7 +1573,7 @@ function MarkMissing({
         ? Array.from({ length: total }, (_, i) => i + 1)
         : [...new Set([...missing, ...Object.keys(draft).map(Number)])].sort((a, b) => a - b)
 
-  const playFrom = (at: number) => {
+  function playFrom(at: number) {
     const el = audio.current
     if (!el) return
     el.currentTime = Math.max(0, at)
@@ -1480,7 +1615,8 @@ function MarkMissing({
         </button>
       </div>
       <p className="mt-1 text-xs leading-relaxed text-[var(--home-muted)]">
-        Type where an ayah starts (like 1:56.860), or pause the recording where it begins and tap Use{' '}
+        Drag an ayah&apos;s left handle to where it starts and its right handle to where it ends (also where the next ayah
+        starts), then play it to check. Or type a time (like 1:56.860), or pause the recording where it begins and tap Use{' '}
         <span className="font-semibold tabular-nums text-[var(--home-heading)]">{preciseClock(now)}</span>. Change as many as you need, then save them together.
       </p>
       {rows.length ? (
@@ -1491,7 +1627,7 @@ function MarkMissing({
             const edited = text !== undefined
             const invalid = edited && parseClock(text) === null
             return (
-              <li key={ayah} className="flex flex-wrap items-center gap-2 py-2">
+              <li key={ayah} className="flex flex-wrap items-center gap-2 py-2.5">
                 <span className={cn('w-16 text-sm font-semibold', at === null ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--home-heading)]')}>Ayah {ayah}</span>
                 <input
                   value={edited ? text : at !== null ? preciseClock(at) : ''}
@@ -1538,6 +1674,26 @@ function MarkMissing({
                     </button>
                   ) : null}
                 </span>
+                {/* An ayah heard together with the next (that one "not found"): its green end handle
+                    is where the next one starts, so dragging it splits the two. */}
+                {(at ?? liveStart(ayah)) !== null && recordingEnd > 0 ? (
+                  <AyahRange
+                    ayah={ayah}
+                    savedFrom={(at ?? liveStart(ayah)) as number}
+                    savedTo={savedEnd(ayah) ?? liveEnd(ayah) ?? ((at ?? liveStart(ayah)) as number) + 5}
+                    from={(liveStart(ayah) ?? at) as number}
+                    to={liveEnd(ayah) ?? ((liveStart(ayah) ?? at) as number) + 5}
+                    floor={ayah > 1 ? (liveStart(ayah - 1) ?? 0) + MIN_GAP : 0}
+                    ceiling={ayah < total ? (liveEnd(ayah + 1) ?? recordingEnd) - MIN_GAP : recordingEnd}
+                    length={recordingEnd}
+                    endMovable={ayah < total}
+                    nextMissing={ayah < total && liveStart(ayah + 1) === null}
+                    now={now}
+                    onFrom={(v) => setTime(ayah, v)}
+                    onTo={(v) => setTime(ayah + 1, v)}
+                    onPlay={() => playAyah(ayah)}
+                  />
+                ) : null}
               </li>
             )
           })}

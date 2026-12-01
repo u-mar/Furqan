@@ -379,11 +379,8 @@ export async function playSurah(
   { pickingUp = false }: { pickingUp?: boolean } = {}
 ): Promise<void> {
   clearStallTimer()
-  if (!pickingUp) {
-    recoveries = 0
-    // A surah is listened to on its own: the nature sounds stop.
-    stopNature()
-  }
+  // The nature sounds, if on, carry on under the recitation.
+  if (!pickingUp) recoveries = 0
   const el = element()
   const mine = ++session
   switching = true
@@ -445,7 +442,6 @@ export function resume(): void {
     void playSurah(surah, reciterId, progress.position < progress.duration - 1 ? progress.position : 0)
     return
   }
-  stopNature()
   restoreVolume(el)
   if (state.error) setState({ error: null })
   el.play().catch((err: unknown) => {

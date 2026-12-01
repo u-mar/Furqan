@@ -221,6 +221,10 @@ export const ACCOUNT: Dict = {
   'Change password': { so: 'Beddel furaha sirta', ar: 'تغيير كلمة المرور' },
   'The new passwords do not match.': { so: 'Furayaasha sirta cusub isma laha.', ar: 'كلمتا المرور الجديدتان غير متطابقتين.' },
   'Your password has been changed.': { so: 'Furahaaga sirta waa la beddelay.', ar: 'تم تغيير كلمة المرور.' },
+  'Your password has been changed. We sent you an email about it.': {
+    so: 'Furahaaga sirta waa la beddelay. Iimayl ayaan kuugu soo dirnay.',
+    ar: 'تم تغيير كلمة المرور. أرسلنا إليك رسالة بريد إلكتروني بذلك.',
+  },
   'Your application has been sent.': { so: 'Codsigaaga waa la diray.', ar: 'تم إرسال طلبك.' },
   'You sign in with Google, so there is no password to change.': {
     so: 'Waxaad ku gashaa Google, markaa ma jiro furo sir ah oo la beddelo.',

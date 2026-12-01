@@ -7,7 +7,7 @@ import { LIKE_MILESTONES, notifyLike, notifyMilestone, PLAY_MILESTONES } from '@
 import { isGuestId } from '@/lib/guest-id'
 import { isVideoBackgroundId } from '@/lib/qari-backgrounds'
 import { cloudVideoFor, dropCloudVideo, requestCloudVideo } from '@/lib/qari-cloud-video'
-import { toClientRecitation } from '@/lib/qari-serialize'
+import { toClientRecitation, verifiedUsernamesFor } from '@/lib/qari-serialize'
 
 export const runtime = 'nodejs'
 
@@ -36,7 +36,8 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   if (!/^[a-f0-9]{24}$/i.test(id)) return NextResponse.json({ error: 'Not found.' }, { status: 404 })
   const recitation = await prisma.recitation.findFirst({ where: { id, hidden: false, isPrivate: false } }).catch(() => null)
   if (!recitation) return NextResponse.json({ error: 'Not found.' }, { status: 404 })
-  return NextResponse.json({ recitation: toClientRecitation(recitation, false) })
+  const verified = await verifiedUsernamesFor([recitation.userUsername])
+  return NextResponse.json({ recitation: toClientRecitation(recitation, false, verified.has(recitation.userUsername)) })
 }
 
 /** POST /api/qari/[id] — like, unlike, count a play, report, or (the reciter) change who hears it, what it is shown on, or its title. */

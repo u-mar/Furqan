@@ -48,6 +48,8 @@ export interface Recitation {
   playCount: number
   createdAt: string
   liked: boolean
+  /** Its reciter is a verified reciter (absent in a copy kept from before this existed). */
+  verified?: boolean
 }
 
 export interface FeedPage {

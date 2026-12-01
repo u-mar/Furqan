@@ -4,7 +4,7 @@ import { parseVerseTimeline } from '@/lib/qari-verse-timeline'
 import { prisma } from '@/lib/prisma'
 import { ownsUsername } from '@/lib/qari-owner'
 import { isAdminRequestAuthenticated } from '@/lib/admin-auth-server'
-import { likedIdsFor, toClientRecitation } from '@/lib/qari-serialize'
+import { likedIdsFor, toClientRecitation, verifiedUsernamesFor } from '@/lib/qari-serialize'
 import {
   joinAudioPieces,
   MAX_AUDIO_BYTES,
@@ -199,10 +199,13 @@ export async function GET(request: NextRequest) {
     // Someone without an account sees their own hearts too, by their phone's guest id.
     const guestId = searchParams.get('guestId')?.trim()
     const likerId = viewerId || (isGuestId(guestId) ? guestId : null)
-    const likedIds = await likedIdsFor(likerId, recitations.map((r) => r.id))
+    const [likedIds, verified] = await Promise.all([
+      likedIdsFor(likerId, recitations.map((r) => r.id)),
+      verifiedUsernamesFor(recitations.map((r) => r.userUsername)),
+    ])
 
     return NextResponse.json({
-      items: recitations.map((r) => toClientRecitation(r, likedIds.has(r.id))),
+      items: recitations.map((r) => toClientRecitation(r, likedIds.has(r.id), verified.has(r.userUsername))),
       hasMore: recitations.length === take,
     })
   } catch (err) {

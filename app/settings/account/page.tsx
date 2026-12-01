@@ -23,9 +23,8 @@ export default function AccountSettingsPage() {
     setUser(signedIn)
   }, [router])
 
-  // Only an account made with an email has a password; Google and the older PIN accounts sign in another way.
-  const hasPassword = user?.via === 'email'
-  const passwordValue = !user || hasPassword ? null : user.via === 'google' ? t('Google') : t('PIN')
+  // A Google account has no password of its own: the row says so, and its page explains.
+  const passwordValue = user?.via === 'google' ? t('Google') : null
 
   return (
     <main dir={isRtl(language) ? 'rtl' : 'ltr'} className="cool-page min-h-[100dvh] bg-[var(--app-bg)] text-[var(--app-text)]">
@@ -40,23 +39,14 @@ export default function AccountSettingsPage() {
         {user ? (
           <>
             <div className="set-card mt-[22px]">
-              {hasPassword ? (
-                <Link href="/settings/account/password" className="set-row">
-                  <span className="set-row__icon set-row__icon--neutral" aria-hidden>
-                    <KeyRound strokeWidth={1.8} />
-                  </span>
-                  <span className="set-row__label">{t('Password')}</span>
-                  <ChevronRight className="h-[19px] w-[19px] shrink-0 text-[#5a5a5e] rtl:rotate-180" strokeWidth={2} aria-hidden />
-                </Link>
-              ) : (
-                <div className="set-row opacity-45" aria-disabled="true">
-                  <span className="set-row__icon set-row__icon--neutral" aria-hidden>
-                    <KeyRound strokeWidth={1.8} />
-                  </span>
-                  <span className="set-row__label">{t('Password')}</span>
-                  {passwordValue ? <span className="set-row__value">{passwordValue}</span> : null}
-                </div>
-              )}
+              <Link href="/settings/account/password" className="set-row">
+                <span className="set-row__icon set-row__icon--neutral" aria-hidden>
+                  <KeyRound strokeWidth={1.8} />
+                </span>
+                <span className="set-row__label">{t('Password')}</span>
+                {passwordValue ? <span className="set-row__value">{passwordValue}</span> : null}
+                <ChevronRight className="h-[19px] w-[19px] shrink-0 text-[#5a5a5e] rtl:rotate-180" strokeWidth={2} aria-hidden />
+              </Link>
               <div className="set-row__divider" aria-hidden />
               {/* Applying to be verified: not open yet. */}
               <div className="set-row opacity-45" aria-disabled="true">

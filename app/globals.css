@@ -3706,6 +3706,63 @@ html.dark.black .nature-accent {
   outline: none;
 }
 
+/* The admin's ayah slider: two handles over one track, only the handles catching the pointer. */
+.ayah-range {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.ayah-range::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+.ayah-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 26px;
+  margin-top: 5px;
+  border-radius: 5px;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--home-sage-deep), 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.ayah-range--end::-webkit-slider-thumb {
+  background: var(--home-sage-deep);
+  box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.ayah-range::-moz-range-thumb {
+  width: 14px;
+  height: 26px;
+  border: 0;
+  border-radius: 5px;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--home-sage-deep), 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.ayah-range--end::-moz-range-thumb {
+  background: var(--home-sage-deep);
+  box-shadow: 0 0 0 2px #ffffff, 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.ayah-range:focus {
+  outline: none;
+}
+
+/* Read's contents (surahs, juz, quarters): black cards at night, with a hairline. */
+html.dark .contents-card {
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
 /* Nature mode's sheet: black at night, with a hairline so it stands off the dimmed page. */
 html.dark .nature-sheet {
   background: #000;

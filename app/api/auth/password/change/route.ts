@@ -1,6 +1,8 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { hashPassword, verifyPassword } from '@/lib/pin-hash'
+import { canSendEmail, sendEmail } from '@/lib/email'
+import { passwordChangedEmail } from '@/lib/password-changed-email'
 
 export const runtime = 'nodejs'
 
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
   try {
     const user = await prisma.user.findUnique({
       where: { username },
-      select: { id: true, passwordHash: true, failedPins: true, lockedUntil: true },
+      select: { id: true, name: true, email: true, passwordHash: true, failedPins: true, lockedUntil: true },
     })
     if (!user || user.id !== userId) return NextResponse.json({ error: 'That is not your account.' }, { status: 403 })
     if (!user.passwordHash) {
@@ -66,7 +68,19 @@ export async function POST(req: Request) {
         resetTokenExpires: null,
       },
     })
-    return NextResponse.json({ ok: true })
+    const emailed = Boolean(user.email && canSendEmail())
+    // Told by email, so someone whose password was changed without them hears of it at once.
+    if (emailed && user.email) {
+      const to = user.email
+      const origin = process.env.APP_URL?.trim().replace(/\/$/, '') || new URL(req.url).origin
+      const when = new Date().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }) + ' (UTC)'
+      after(() =>
+        sendEmail({ to, ...passwordChangedEmail({ name: user.name, when, origin }) }).catch((err) =>
+          console.error('[auth] password-changed email failed:', err)
+        )
+      )
+    }
+    return NextResponse.json({ ok: true, emailed })
   } catch (error) {
     console.error('[auth] password change failed:', error)
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })

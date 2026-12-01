@@ -14,8 +14,9 @@ async function changePassword(user: AppUser, current: string, password: string) 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: user.username, userId: user.id, current, password }),
   })
-  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; emailed?: boolean; error?: string }
   if (!res.ok || !data.ok) throw new Error(data.error ? tr(data.error) : tr('Something went wrong. Please try again.'))
+  return data.emailed === true
 }
 
 const field =
@@ -35,8 +36,8 @@ export default function ChangePasswordPage() {
 
   useEffect(() => {
     const signedIn = getSignedInUser()
-    if (signedIn?.via !== 'email') {
-      router.replace(signedIn ? '/settings/account' : '/settings')
+    if (!signedIn) {
+      router.replace('/settings')
       return
     }
     setUser(signedIn)
@@ -50,8 +51,8 @@ export default function ChangePasswordPage() {
     setSaving(true)
     setError('')
     try {
-      await changePassword(user, current, next)
-      toastSuccess(t('Your password has been changed.'))
+      const emailed = await changePassword(user, current, next)
+      toastSuccess(emailed ? t('Your password has been changed. We sent you an email about it.') : t('Your password has been changed.'))
       router.replace('/settings/account')
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Something went wrong. Please try again.'))
@@ -69,7 +70,11 @@ export default function ChangePasswordPage() {
           <h1 className="text-[1.125rem] font-semibold text-[var(--home-heading)]">{t('Password')}</h1>
         </header>
 
-        {user ? (
+        {user?.via === 'google' ? (
+          <p className="mx-1 mt-[22px] text-[0.875rem] leading-relaxed text-[var(--home-muted)]">
+            {t('You sign in with Google, so there is no password to change.')}
+          </p>
+        ) : user ? (
           <form onSubmit={(e) => void save(e)} className="mt-[22px]">
             <label className="block text-[0.8125rem] font-semibold text-[var(--home-heading)]">
               {t('Current password')}
