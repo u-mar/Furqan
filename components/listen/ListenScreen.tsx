@@ -1,5 +1,6 @@
 'use client'
 
+import { MAX_FAVORITE_RECITERS } from '@/lib/reciter-favorites'
 import Link from 'next/link'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, Download, Loader2, Pause, Play, Search, Shuffle, WifiOff, X } from 'lucide-react'
@@ -236,7 +237,7 @@ export default function ListenScreen() {
     const mine = locals.country ? locals.reciters.filter((r) => r.country === locals.country) : locals.reciters
     // No one verified from the viewer's country yet: the row still shows the verified qaris there are,
     // so it, and its "All reciters", never vanish while any exist.
-    return (mine.length ? mine : locals.reciters).slice(0, 5)
+    return (mine.length ? mine : locals.reciters).slice(0, MAX_FAVORITE_RECITERS)
   }, [favoriteIds, locals])
 
   const selectReciter = useCallback((id: string) => {

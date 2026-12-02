@@ -4,18 +4,18 @@ const STORAGE_KEY = 'muyassar_favorite_reciters'
 const EVENT_NAME = 'reciter-favorites-changed'
 
 /**
- * You can keep a small, curated bench of favorites — not the whole list. Five of the well-known
- * reciters (Listen's "International reciters") and, apart from those, five of the verified qaris
+ * You can keep a small, curated bench of favorites — not the whole list. Six of the well-known
+ * reciters (Listen's "International reciters") and, apart from those, six of the verified qaris
  * the admin added ("Local reciters").
  */
-export const MAX_FAVORITE_RECITERS = 5
+export const MAX_FAVORITE_RECITERS = 6
 
-/** Whether two reciters count towards the same five favourites. */
+/** Whether two reciters count towards the same six favourites. */
 export function sameFavoriteGroup(a: string, b: string): boolean {
   return isListenQariId(a) === isListenQariId(b)
 }
 
-/** How many of `ids` share `id`'s five. */
+/** How many of `ids` share `id`'s six. */
 export function favoritesInGroup(ids: string[], id: string): number {
   return ids.filter((existing) => sameFavoriteGroup(existing, id)).length
 }
@@ -27,7 +27,15 @@ const DEFAULT_FAVORITE_RECITER_IDS = [
   'abdul_rahman_musaad',
   'nourin_siddig',
   'hassan_al_wajdi',
+  'yusuf_kalo',
 ]
+
+/**
+ * Defaults added later, as [reciter, the mark that it was done]. Someone who had already chosen
+ * their favourites gets the new one once, at the end, when there is room for it; one taken out by
+ * hand is never put back.
+ */
+const ADDED_DEFAULTS: Array<[string, string]> = [['yusuf_kalo', 'muyassar_favorite_reciters_added_v1']]
 
 /**
  * Defaults that were later replaced, as [old, new, the mark that it was done].
@@ -48,6 +56,11 @@ function applyReplacedDefaults(ids: string[]): string[] {
     localStorage.setItem(mark, '1')
     if (!next.includes(from)) continue
     next = next.includes(to) ? next.filter((id) => id !== from) : next.map((id) => (id === from ? to : id))
+  }
+  for (const [id, mark] of ADDED_DEFAULTS) {
+    if (localStorage.getItem(mark)) continue
+    localStorage.setItem(mark, '1')
+    if (!next.includes(id) && favoritesInGroup(next, id) < MAX_FAVORITE_RECITERS) next = [...next, id]
   }
   if (next !== ids) localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   return next
