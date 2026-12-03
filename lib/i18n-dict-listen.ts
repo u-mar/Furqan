@@ -65,6 +65,7 @@ export const LISTEN: Dict = {
   'Position in the surah': { so: 'Meesha suuradda', ar: 'الموضع في السورة' },
   'Sleep mode': { so: 'Habka hurdada', ar: 'وضع النوم' },
   'Nature mode': { so: 'Habka dabeecadda', ar: 'وضع الطبيعة' },
+  'Audio from': { so: 'Codka waxaa laga helay', ar: 'الصوت من' },
   'Assalamu alaikum,': { so: 'Assalaamu calaykum,', ar: 'السلام عليكم،' },
   'From your favourites': { so: 'Kuwa aad jeceshahay', ar: 'من مفضلتك' },
   'Your reciter': { so: 'Qaarigaaga', ar: 'قارئك' },

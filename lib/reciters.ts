@@ -60,7 +60,7 @@ export interface Reciter {
   style: RecitationStyle
   /** Two-stop gradient for the reciter avatar (used as fallback + tint). */
   accent: [string, string]
-  /** Portrait photo URL (way2quran.com), when we have one. */
+  /** Portrait photo, when we have one. */
   photoUrl?: string
   /** Well-known, mainstream reciter — shown under the "Top" filter. */
   top?: boolean
@@ -79,6 +79,50 @@ export interface Reciter {
   local?: boolean
   /** A verified qari the admin also offers in Read. */
   inRead?: boolean
+  /**
+   * Where the audio comes from, shown under the reciter's name wherever it plays, linked to their
+   * page there. Set for audio streamed from a library whose terms ask for credit (Way2Quran). Such
+   * audio may only be streamed, never kept, so Listen offers no download for it.
+   */
+  credit?: { text: string; url: string }
+}
+
+/**
+ * Way2Quran's public API terms (way2quran.com/en/api-terms): stream from media.way2quran.com only,
+ * never copy or keep the files, and show "Way2Quran" linked to the reciter's page wherever it plays.
+ */
+function WAY2QURAN(slug: string): { text: string; url: string } {
+  return { text: 'Way2Quran', url: `https://way2quran.com/en/reciters/${slug}` }
+}
+
+/** Audio that may only be streamed: its terms forbid keeping a copy, so it is never downloaded. */
+export function isStreamOnly(reciter: Pick<Reciter, 'credit'>): boolean {
+  return Boolean(reciter.credit)
+}
+
+/** The public libraries Listen streams from, credited by the host their files come from. */
+const LIBRARY_CREDITS: ReadonlyArray<[host: string, credit: { text: string; url: string }]> = [
+  ['mp3quran.net', { text: 'MP3Quran', url: 'https://mp3quran.net' }],
+  ['quranicaudio.com', { text: 'QuranicAudio', url: 'https://quranicaudio.com' }],
+]
+
+/**
+ * Where a reciter's Listen audio comes from, to credit under their name: their own `credit` when
+ * set (Way2Quran), else the public library their files are streamed from. Nothing for our own
+ * recordings (local qaris, Hassan Al-Wajdi).
+ */
+export function audioCreditFor(
+  reciter: Pick<Reciter, 'credit' | 'mp3quranBase' | 'surahUrlTemplate'>,
+): { text: string; url: string } | undefined {
+  if (reciter.credit) return reciter.credit
+  const source = reciter.surahUrlTemplate || reciter.mp3quranBase
+  let host = ''
+  try {
+    host = new URL(source).hostname
+  } catch {
+    return undefined
+  }
+  return LIBRARY_CREDITS.find(([h]) => host === h || host.endsWith(`.${h}`))?.[1]
 }
 
 /**
@@ -434,7 +478,6 @@ export const RECITERS: Reciter[] = [
   {
     // Way2Quran has these surahs from him in full (and short passages of others, left out here).
     id: 'abdul_rahman_musaad',
-    photoUrl: '/reciters/abdul-rahman-musaad-v2.jpg',
     name: 'Abdul Rahman Musaad',
     source: 'mp3quran',
     folder: 'https://media.way2quran.com/abdul-rahman-musaad/hafs-an-asim',
@@ -443,12 +486,11 @@ export const RECITERS: Reciter[] = [
     style: 'Murattal',
     accent: A.indigo,
     surahs: [11, 15, 17, 25, 32, 49, 67, 73, 78, 87, 88, 93, 94, 95, 100, 101, 107, 112, 113, 114],
+    credit: WAY2QURAN('abdul-rahman-musaad'),
   },
   {
-    // Way2Quran's 62 surahs from him, as it lists them. Way2Quran refuses its photos to other sites,
-    // so his picture is a copy of theirs kept here.
+    // Way2Quran's 62 surahs from him, as it lists them.
     id: 'yusuf_kalo',
-    photoUrl: '/reciters/yusuf_kalo.jpg',
     name: 'Yusuf Kalo',
     nameAr: 'يوسف كالو',
     source: 'mp3quran',
@@ -458,6 +500,7 @@ export const RECITERS: Reciter[] = [
     style: 'Murattal',
     accent: A.emerald,
     surahs: [1, 12, 13, 17, 18, 19, 20, 22, 32, 36, 37, 38, 50, 55, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114],
+    credit: WAY2QURAN('yusuf-kalo'),
   },
   {
     id: 'hadi_toure',

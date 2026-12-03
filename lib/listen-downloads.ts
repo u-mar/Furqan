@@ -1,5 +1,6 @@
 'use client'
 
+import { getReciterById, isStreamOnly } from '@/lib/reciters'
 import { downloadSurahAudio, isSurahAudioDownloaded } from '@/lib/offline-audio'
 
 /**
@@ -73,6 +74,8 @@ export function onDownloadFinished(listener: (result: DownloadResult) => void): 
 }
 
 export function queueDownload(reciterId: string, surah: { id: number; englishName: string }): void {
+  // Audio whose terms allow streaming only (Way2Quran) is never kept on the phone.
+  if (isStreamOnly(getReciterById(reciterId))) return
   if (surahDownload(reciterId, surah.id).state !== 'none') return
   active.set(key(reciterId, surah.id), QUEUED)
   queue.push({ reciterId, surahId: surah.id, name: surah.englishName })

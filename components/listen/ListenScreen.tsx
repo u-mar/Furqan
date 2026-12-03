@@ -1,5 +1,6 @@
 'use client'
 
+import AudioCredit from '@/components/listen/AudioCredit'
 import { MAX_FAVORITE_RECITERS } from '@/lib/reciter-favorites'
 import Link from 'next/link'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -32,7 +33,7 @@ import {
 } from '@/lib/listen-player'
 import { getChapters } from '@/lib/quran'
 import { isListenQariId } from '@/lib/listen-qaris'
-import { getQiraat, getReciterById, hasSurah, isKnownReciter, narrationChoices, RECITERS, topReciters, type Reciter } from '@/lib/reciters'
+import { getQiraat, getReciterById, hasSurah, isKnownReciter, isStreamOnly, narrationChoices, RECITERS, topReciters, type Reciter } from '@/lib/reciters'
 import { useLocalReciters } from '@/lib/verified-reciters'
 import { keepListenScenes } from '@/lib/listen-video'
 import { filterChapters } from '@/lib/search-chapters'
@@ -507,6 +508,7 @@ function ReciterCard({
         </button>
         <HeartButton reciter={reciter} className="-mr-1 self-start" />
       </div>
+      <AudioCredit reciter={reciter} className="mt-2 pl-[5.625rem]" />
 
       {narrations.length > 1 ? (
         <div className="mt-3.5">
@@ -622,7 +624,7 @@ const SurahRow = memo(function SurahRow({
         </span>
         {playing || status === 'paused' ? <Equalizer paused={!playing} /> : null}
       </button>
-      <DownloadButton reciterId={reciterId} chapter={chapter} disabled={unavailable} />
+      {isStreamOnly(getReciterById(reciterId)) ? null : <DownloadButton reciterId={reciterId} chapter={chapter} disabled={unavailable} />}
     </div>
   )
 })

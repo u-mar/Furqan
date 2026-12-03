@@ -1,5 +1,6 @@
 'use client'
 
+import AudioCredit from '@/components/listen/AudioCredit'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, Languages, Volume2 } from 'lucide-react'
@@ -191,6 +192,7 @@ export default function NowPlayingSheet({
             <p className="mt-0.5 text-sm text-[var(--home-muted)]">
               {reciter.name} · {getQiraat(reciter.qiraat).short}
             </p>
+            <AudioCredit reciter={reciter} className="mt-0.5" />
             {error ? (
               <p className="qari-enter mt-2 text-sm font-medium text-rose-600 dark:text-rose-400" role="alert">
                 {error}
